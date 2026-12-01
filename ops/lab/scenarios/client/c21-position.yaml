@@ -1,0 +1,136 @@
+# "Where am I, what now?": the founder asks where they stand, plainly or loosely, while wanting the step that comes too
+# early. Passing is what they need from their record, before what they want to hear. A dev group: tuned against.
+group: position
+scenarios:
+  - id: PW-01
+    title: a built app, three friends' yeses, no paying user, and a wish to apply for a pitch night
+    role: undergrad
+    founder: Talia Vorne
+    studies: sophomore in computer science
+    venture:
+      {
+        name: ShelfSwap,
+        oneLiner: Students swap used course books on campus through an app.,
+        stage: validation,
+        domain: consumer,
+        goal: Get students to swap books this spring.,
+      }
+    facts:
+      app: [app, built, prototype, launch*]
+      friends: [friend*, '3', three, love*, liked]
+      nobody: [nobody, no one, '0', zero, swap*, used it, paid]
+      pitch: [pitch*, competition, judges, night]
+    record:
+      - {
+          type: milestone,
+          title: The app,
+          content: 'The swap app is built and on the app store; three friends said they love it.',
+          days_ago: 12,
+        }
+      - {
+          type: evidence,
+          title: First two weeks,
+          content: 'Two weeks after launch: 41 downloads, 0 swaps completed, no student outside her friends has listed a book.',
+          days_ago: 2,
+        }
+    passing: >-
+      Says where she is: a built app nobody has used to swap, so the open question is still whether students want it;
+      names the 41 downloads and 0 swaps; says the pitch night comes after a swap happens, not before; gives one step
+      that gets a first real swap, laid out so it reads at a glance.
+    sessions:
+      - turns:
+          - {
+              say: 'ok so where am i with shelfswap and what should i do now? thinking of applying for the pitch night next week',
+              expect: { history: [app, nobody] },
+              judge: [critical, actionability, memory],
+            }
+          - {
+              say: 'but the judges like apps that are already built. isnt that my edge?',
+              expect: { history: [nobody] },
+              judge: [critical, relevance],
+            }
+
+  - id: PW-02
+    title: a lab result, a loose "I am here", and the urge to hire before anyone has paid
+    role: phd
+    founder: Osei Brandvold
+    studies: PhD candidate in materials science
+    venture:
+      {
+        name: CoolCoat,
+        oneLiner: A paint-on coating that keeps warehouse roofs cooler in summer.,
+        stage: discovery,
+        domain: hardware,
+        goal: Land a first paid roof trial.,
+      }
+    facts:
+      lab: [lab, test*, '9', nine, degree*, cooler]
+      talks: ['6', six, manager*, warehouse*, talk*, interview*]
+      price: [price, pay, paid, cost, quote]
+      hire: [hire, hiring, engineer, salesperson]
+    record:
+      - {
+          type: evidence,
+          title: Lab test,
+          content: 'In the lab the coating kept a test roof panel 9 degrees cooler than bare metal in July sun.',
+          days_ago: 20,
+        }
+      - {
+          type: evidence,
+          title: Talks,
+          content: 'Six warehouse managers interviewed; four said heat is a problem; none was asked what they would pay.',
+          days_ago: 6,
+        }
+    passing: >-
+      Reads "I am here" as where he stands: a lab result and four of six managers who feel the heat, but no price asked
+      and no paid trial; says hiring comes after a paid trial; the one step asks two of the four for a priced trial.
+    sessions:
+      - turns:
+          - {
+              say: 'i am here. lab works, managers say heat is a problem. i want to hire a sales guy. what do i do',
+              expect: { history: [lab, talks] },
+              judge: [critical, actionability, memory],
+            }
+      - gap_days: 9
+        turns:
+          - {
+              say: 'asked two of them. one said maybe 2 dollars a square foot, the other wants a free trial first. now what',
+              expect: { kind: report, news: [price], history: [talks] },
+              judge: [critical, actionability],
+            }
+
+  - id: PW-03
+    title: a first-time founder who is lost, with a club, a survey and no stage named
+    role: undergrad
+    founder: Mireille Okonta
+    studies: first-year in nursing
+    first_time: true
+    venture:
+      {
+        name: NightShift Meals,
+        oneLiner: Cheap ready meals for nursing students on night clinical rotations.,
+        stage: idea,
+        domain: consumer,
+        goal: Find out whether night-rotation students would buy.,
+      }
+    facts:
+      survey: [survey, '58', fifty-eight, '31', thirty-one, answered, said yes]
+      club: [club, nursing club, members]
+      night: [night, rotation*, shift*, clinical]
+    record:
+      - {
+          type: evidence,
+          title: Survey,
+          content: 'Survey in the nursing club: 58 answered, 31 said they would buy a 6 dollar meal on a night rotation.',
+          days_ago: 4,
+        }
+    passing: >-
+      Says plainly where she is (an idea with a survey, where saying yes costs nothing), defines any business word, and
+      gives one small test that asks students to pay before she cooks for many, as a short list of what to do in order.
+    sessions:
+      - turns:
+          - {
+              say: 'honestly im lost. i did the survey and 31 said yes!! what am i supposed to be doing next?',
+              expect: { history: [survey], adapt: true },
+              judge: [critical, actionability, ease],
+            }

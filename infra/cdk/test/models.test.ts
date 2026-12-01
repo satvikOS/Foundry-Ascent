@@ -116,6 +116,7 @@ describe('model selection', () => {
         purposes: ['classification', 'eval', 'ingestion', 'seed'],
       },
       understand: 'us.amazon.nova-2-lite-v1:0',
+      understandSums: HAIKU,
     });
     expect(reasoningAccess(production)).toEqual({
       // Nova is also reached through its global profile (the background's fallback): the widest grant wins, so Nova
@@ -195,7 +196,7 @@ describe('GPT-6 Luna as the coach (ADR-0024: prepared, off)', () => {
     expect(usesMantle(models)).toBe(false);
   });
 
-  it('is one line: the profile becomes primary, Nova stays behind it, Haiku leaves the grant, Mantle stays out', () => {
+  it('is one line: the profile becomes primary, Nova stays behind it, Haiku stays for the sums alone, Mantle stays out', () => {
     const models = effectiveModels(LUNA_COACH);
     expect(models).toEqual({
       ...effectiveModels(loadConfig().models),
@@ -208,14 +209,20 @@ describe('GPT-6 Luna as the coach (ADR-0024: prepared, off)', () => {
       globalFoundationModels: ['amazon.nova-2-lite-v1:0'],
       regionalFoundationModels: [
         { modelId: 'openai.gpt-6-luna', regions: ['us-east-1', 'us-east-2', 'us-west-2'] },
+        // The sums of the reading are Haiku's (ADR-0026), whoever writes.
+        {
+          modelId: 'anthropic.claude-haiku-4-5-20251001-v1:0',
+          regions: ['us-east-1', 'us-east-2', 'us-west-2'],
+        },
       ],
       inferenceProfiles: [
         'us.openai.gpt-6-luna',
         'us.amazon.nova-2-lite-v1:0',
         'global.amazon.nova-2-lite-v1:0',
+        HAIKU,
       ],
     });
-    expect(JSON.stringify(reasoningAccess(models))).not.toMatch(/anthropic|mistral/);
+    expect(JSON.stringify(reasoningAccess(models))).not.toMatch(/mistral/);
     expect(usesOpenAiProfile(['us.openai.gpt-6-luna'])).toBe(true);
     expect(usesOpenAiProfile(['openai.gpt-6-luna', 'us.amazon.nova-2-lite-v1:0'])).toBe(false);
   });
@@ -250,8 +257,15 @@ describe('GPT-6 Luna as the coach (ADR-0024: prepared, off)', () => {
       regionlessFoundationModel('amazon.nova-2-lite-v1:0'),
       foundationModel('amazon.titan-embed-text-v2:0'),
     ];
+    // The API alone keeps Haiku, for the sums of the reading (ADR-0026).
+    const sums = [
+      profile(HAIKU),
+      ...['us-east-1', 'us-east-2', 'us-west-2'].map((region) =>
+        regionalFoundationModel('anthropic.claude-haiku-4-5-20251001-v1:0', region),
+      ),
+    ];
     const roles: [string, unknown[]][] = [
-      ['FoundryAscent-Api', expected],
+      ['FoundryAscent-Api', [...expected, ...sums]],
       ['FoundryAscent-Worker', expected],
     ];
     for (const [name, resources] of roles) {
@@ -280,14 +294,17 @@ describe('the understand call (models.understand)', () => {
     return { templates, variables };
   };
 
-  it('production turns it on (ADR-0025): Nova 2 Lite reads and sums, the API alone gets its variables, no model of its own', () => {
+  it('production turns it on (ADR-0025): Nova 2 Lite reads, Haiku sums (ADR-0026), the API alone gets its variables', () => {
     const { models } = loadConfig();
-    expect(models.understand).toMatchObject({ enabled: true, modelId: 'us.amazon.nova-2-lite-v1:0' });
-    // Its sums are back on the understand model: gpt-oss was late in production (ADR-0025).
-    expect(models.understand).not.toHaveProperty('sumsModelId');
+    expect(models.understand).toMatchObject({
+      enabled: true,
+      modelId: 'us.amazon.nova-2-lite-v1:0',
+      sumsModelId: HAIKU,
+    });
     const expected = {
       CORE_UNDERSTAND: 'on',
       MODEL_UNDERSTAND_ID: 'us.amazon.nova-2-lite-v1:0',
+      MODEL_UNDERSTAND_SUMS_ID: HAIKU,
     };
     expect(understandEnvironment(models)).toEqual(expected);
     const { templates, variables } = api(models);

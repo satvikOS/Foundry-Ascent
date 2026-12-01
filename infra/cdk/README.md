@@ -94,8 +94,8 @@ Region `us-east-1`, account taken from the deploying credentials. Every IAM role
     (`arn:aws:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0`, since its global profile routes anywhere), its
     region-less ARN for the global profile (`arn:aws:bedrock:::foundation-model/amazon.nova-2-lite-v1:0`) and Titan
     (a bare model served in region with no profile, as Mistral Large 3 was under ADR-0025, would be granted in `us-east-1`
-    alone and no profile: `src/lib/models.ts` `IN_REGION_ONLY`) (a SUMS model of its own, `models.understand.sumsModelId`, would go to the API alone; production names
-    none); `bedrock-mantle:CreateInference` on `*` only while GPT-6 Luna is enabled.
+    alone and no profile: `src/lib/models.ts` `IN_REGION_ONLY`) (a SUMS model of its own, `models.understand.sumsModelId`, goes to the API alone; production names Claude Haiku 4.5,
+    already granted as the coach); `bedrock-mantle:CreateInference` on `*` only while GPT-6 Luna is enabled.
 - `Custom::FoundryMigrations` with properties `{ version: appVersion, migrationsChecksum }`, so it runs on
   every deploy. **The API, worker and site deployments depend on it**: new code goes live only after its migrations applied,
   and a failed migration rolls the stack back before any function changes.

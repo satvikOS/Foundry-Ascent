@@ -128,7 +128,7 @@ on:
         options: [builtin, evals]
         default: builtin
       groups:
-        description: client and understand - just these groups of scenarios, comma-separated (protocol, questions, organise, calls, arcs, numbers, news, followups, novice, odd, memory, hard, repeats, adversarial, heldout, heldoutb, heldoutc, heldoutd, heldoute, heldoutf); empty = all but the held-out six (understand - all)
+        description: client and understand - just these groups of scenarios, comma-separated (protocol, questions, organise, calls, arcs, numbers, news, followups, novice, odd, memory, hard, repeats, adversarial, position, heldout, heldoutb, heldoutc, heldoutd, heldoute, heldoutf); empty = all but the held-out six (understand - all)
         type: string
         default: ''
       coach_model:
@@ -299,7 +299,7 @@ jobs:
           fi
           for group in ${SCENARIO_GROUPS//,/ }; do
             found=no
-            for known in protocol questions organise calls arcs numbers news followups novice odd memory hard repeats adversarial heldout heldoutb heldoutc heldoutd heldoute heldoutf; do
+            for known in protocol questions organise calls arcs numbers news followups novice odd memory hard repeats adversarial position heldout heldoutb heldoutc heldoutd heldoute heldoutf; do
               if [ "${group}" = "${known}" ]; then found=yes; fi
             done
             if [ "${found}" = no ]; then

@@ -105,6 +105,7 @@ describe('FoundryAscent-App', () => {
       const understand = {
         CORE_UNDERSTAND: 'on',
         MODEL_UNDERSTAND_ID: 'us.amazon.nova-2-lite-v1:0',
+        MODEL_UNDERSTAND_SUMS_ID: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
       };
       for (const [name, role] of FUNCTIONS) {
         const env = envOf(name);

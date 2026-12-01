@@ -294,6 +294,7 @@ exports[`template snapshots > FoundryAscent-App 1`] = `
             "MODEL_PRIMARY_ID": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
             "MODEL_PROVIDER": "bedrock",
             "MODEL_UNDERSTAND_ID": "us.amazon.nova-2-lite-v1:0",
+            "MODEL_UNDERSTAND_SUMS_ID": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
             "NODE_OPTIONS": "--enable-source-maps",
             "RECORDINGS_BUCKET": {
               "Fn::GetStackOutput": {

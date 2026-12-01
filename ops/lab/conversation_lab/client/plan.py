@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from conversation_lab.client.scenarios import GROUPS, HELD_OUT, Scenario, ScenarioError
+from conversation_lab.client.scenarios import GROUPS, WHEN_NAMED, Scenario, ScenarioError
 from conversation_lab.config import DEFAULT_THINK, Price, foundation_model_id
 from conversation_lab.live.plan import COACH_BASELINE_MODEL, coach_cost_factor
 
@@ -122,7 +122,7 @@ def estimate(
 
 
 def parse_groups(text: str) -> tuple[str, ...]:
-    """``numbers,news`` -> the groups, in run order; empty: every group but the held-out ones (``in_groups``)."""
+    """``numbers,news`` -> the groups, in run order; empty: every group but those played only when named (``in_groups``)."""
     named = [g.strip() for g in (text or "").split(",") if g.strip()]
     unknown = sorted(set(named) - set(GROUPS))
     if unknown:
@@ -131,10 +131,10 @@ def parse_groups(text: str) -> tuple[str, ...]:
 
 
 def in_groups(scenarios: Sequence[Scenario], groups: Sequence[str], *, named: bool = False) -> list[Scenario]:
-    """The scenarios of ``groups``; with none given, all but the held-out ones (those too when ``named`` by id)."""
+    """The scenarios of ``groups``; with none given, all but those played only when named (those too when ``named`` by id)."""
     if groups:
         return [s for s in scenarios if s.group in groups]
-    return [s for s in scenarios if named or s.group not in HELD_OUT]
+    return [s for s in scenarios if named or s.group not in WHEN_NAMED]
 
 
 def refusal(

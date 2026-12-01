@@ -53,6 +53,14 @@ configuration: `models.primary` in `infra/cdk/config/production.json`.
   turns a person a day). A person who reaches theirs is told coaching resumes tomorrow.
 - Neutral: the decision was not measured against Mistral in the lab. The lab can still run either as an A/B arm.
 
+## The sums too (2026-12-01)
+
+The reading's SUMS part moves to Haiku (`models.understand.sumsModelId`); Nova 2 Lite still reads. On the lab's set 3
+(16 conversations, both arms on the same release, judged by Llama 4 Maverick) the judge scored 4.70 against 4.46 with
+Nova summing, in both halves, and blocking failures fell from 55 to 49 at the same cost a turn. The figures missed were
+equal (22 and 22): both models misread some follow-ups, so this is not a fix for figures. Rolling it back is deleting
+the one key.
+
 ## Rollback
 
 One line in `infra/cdk/config/production.json`: set `models.primary` back to `mistral.mistral-large-3-675b-instruct`

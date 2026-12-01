@@ -27,7 +27,7 @@ from conversation_lab.client.plan import (
     parse_groups,
     refusal,
 )
-from conversation_lab.client.scenarios import GROUPS, HELD_OUT, ScenarioError, load
+from conversation_lab.client.scenarios import GROUPS, HELD_OUT, WHEN_NAMED, ScenarioError, load
 from tests.conftest import AwsError, FakeConverse
 
 DAY = dt.date(2026, 11, 25)
@@ -169,12 +169,21 @@ def test_a_held_out_group_is_played_only_when_named(group: str, first: str) -> N
     held = in_groups(ALL, parse_groups(group))
     assert len(held) == 16
     assert {s.group for s in held} == {group}
-    assert len(ALL) == len(EVERY) + len(in_groups(ALL, tuple(HELD_OUT)))
+    assert len(ALL) == len(EVERY) + len(in_groups(ALL, tuple(WHEN_NAMED)))
     assert all(judged_turns(s) for s in held)
     assert plan(held, think="typed").total_usd <= PLAN_LIMIT_USD
     assert [s.id for s in suite.planned((first, "CP-01"), "", DAY)] == ["CP-01", first]
     assert suite.planned((), "", DAY) == EVERY
     assert [s.id for s in suite.planned((), group, DAY)] == [s.id for s in held]
+
+
+def test_the_position_probes_are_played_only_when_named_and_are_not_held_out() -> None:
+    assert "position" in WHEN_NAMED
+    assert "position" not in HELD_OUT
+    probes = in_groups(ALL, parse_groups("position"))
+    assert [s.id for s in probes] == ["PW-01", "PW-02", "PW-03"]
+    assert not {s.id for s in probes} & {s.id for s in EVERY}
+    assert all(judged_turns(s) for s in probes)
 
 
 @pytest.mark.parametrize(
@@ -222,11 +231,11 @@ def test_the_open_weight_candidates_are_offered_to_the_lab_alone_and_judged_by_a
         assert judge_candidates(coach, LAB)[0] == HAIKU
         # The whole set or some of its groups: what does not fit is refused before any call.
         assert plan(in_groups(EVERY, ("numbers", "news")), coach=coach).total_usd <= PLAN_LIMIT_USD / 2
-    # Production names none of them since ADR-0026 (Claude Haiku 4.5 coaches, Nova 2 Lite sums): all are the lab's alone.
+    # Production names none of them since ADR-0026 (Claude Haiku 4.5 coaches and sums): all are the lab's alone.
     production = config.app_models()
     assert (production.primary, production.understand and production.understand.sums_model_id) == (
         HAIKU,
-        None,
+        HAIKU,
     )
     text = config.PRODUCTION_CONFIG.read_text(encoding="utf-8")
     for coach in (
