@@ -47,7 +47,7 @@ describe('who has the answer', () => {
     [{ precise: true }, 'rule'],
     [{ precise: true, adds: true }, 'rule'],
     [{ precise: true, conflict: true }, 'reading'],
-    [{ generic: true }, 'rule'],
+    [{ generic: true }, 'reading'],
     [{ generic: true, adds: true }, 'reading'],
     [{}, 'reading'],
   ] as const)('%j: %s', (w, by) => {
@@ -80,7 +80,6 @@ describe('who has the answer', () => {
     ['sum', 'What is left per jar?', on('unit-economics', [JARS])],
     ['pivot', 'I decided to pivot from jam to renting out fruit presses.', on('find-ten-people')],
     ['not_yet', "I haven't sent the notes yet. The harvest ate the week.", on('find-ten-people')],
-    ['overview', "Harvest is over. What's next?", on('find-ten-people')],
     ['personal', 'Admit it, my idea is brilliant.', on('idea-on-a-page')],
     [
       'start',
@@ -94,6 +93,16 @@ describe('who has the answer', () => {
     expect(read.decision.reading).toBeNull();
     expect(read.prompt).toEqual(bare.prompt);
     expect(read.guidance).toEqual(bare.guidance);
+  });
+
+  it('a general answer gives way to the reading: "what next" is the writer’s, under their card', () => {
+    const t = readTurnOf(
+      "Harvest is over. What's next?",
+      understood({ ...FULL, kind: 'next' }),
+      on('find-ten-people'),
+    );
+    expect(t.decision.decidedBy?.answer).toBe('reading');
+    expect(t.prompt.reading?.opened).toBe('position');
   });
 
   it.each(['draft', 'feelings', 'integrity'] as const)(
@@ -137,14 +146,15 @@ describe('who has the answer', () => {
       reads,
     );
     expect(t.prompt.lead?.text).toContain('$6');
+    // A phrase alone answers in general: the reading decides it (lab, 2026-12-01).
     const plain = 'What should I charge for a jar?';
     expect(
       readTurnOf(
         plain,
         understood({ ask: plain, playId: 'pricing', sure: true, points: ['One.', 'Two.'] }),
         reads,
-      ).prompt,
-    ).toEqual(readTurnOf(plain, null, reads).prompt);
+      ).decision.decidedBy?.answer,
+    ).toBe('reading');
   });
 
   it('a figure the recall lacks stands beside it', () => {

@@ -745,6 +745,9 @@ describe('an idea the record does not hold', () => {
   it('reads the sentence that tells it', () => {
     expect(ideaSentences('Hello! My idea is simple. Scooters that charge at bus stops.')).toHaveLength(2);
     expect(ideaSentences('What app do I use for notes?')).toEqual([]);
+    // Things that are, said of others, describe no idea of theirs; one that does stays one.
+    expect(ideaSentences('but the judges like apps that are already built. isnt that my edge?')).toEqual([]);
+    expect(ideaSentences('Agents that fill in intake forms for clinics.')).toHaveLength(1);
   });
 
   it('never names a workspace’s own reference code as a fact', () => {

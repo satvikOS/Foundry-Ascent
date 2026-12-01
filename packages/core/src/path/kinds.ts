@@ -1103,9 +1103,9 @@ const IDEA_CUE =
   /\b(?:(?:my|our|the|an|a new|another|new|different|second) (?:startup |business |venture )?idea (?:is|was|for|about|of|to)|(?:i|we) (?:have|had|got|came up with|am thinking of|are thinking of|thought of) (?:an?|another|a new|this) (?:startup |business |venture |new )*idea|(?:i|we) (?:want|would like|plan|am going|are going|hope|am thinking|are thinking|am planning|are planning)(?: to| of| about)+ (?:build|building|start|starting|make|making|create|creating|launch|launching|found|founding|open|opening|offer|offering|sell|selling|develop|developing)|what if (?:there (?:was|were|is)|we|i) (?:built?|made|an?|created?)|(?:i am|we are) (?:building|starting|creating|launching|working on) (?:an?|some)|how about (?:an?|building))\b/;
 /** "What about AI helpers that fill in forms for clinics?": an idea put as a question, when it describes one. */
 const ABOUT_CUE = /\b(?:how|what) about\b/;
-/** A noun phrase that describes a venture ("AI agents for companies' admin processes"). */
+/** A noun phrase that describes a venture ("AI agents for companies' admin processes"); not one of things that are ("apps that are already built"). */
 const IDEA_SHAPE =
-  /\b(?:apps?|helpers?|assistants?|platforms?|tools?|services?|agents?|software|marketplaces?|websites?|devices?|products?|business|startups?|agency|saas|robots?|bots?|subscriptions?|kits?|machines?|drones?|sensors?|network|shop|store|brand)\b(?: \w+){0,3} (?:for|that|to help|which|where)\b/;
+  /\b(?:apps?|helpers?|assistants?|platforms?|tools?|services?|agents?|software|marketplaces?|websites?|devices?|products?|business|startups?|agency|saas|robots?|bots?|subscriptions?|kits?|machines?|drones?|sensors?|network|shop|store|brand)\b(?: \w+){0,3} (?:for|that(?! (?:are|is|were|was|have|has|had|already|they|we|you|i)\b)|to help|which|where)\b/;
 /** Ideas are told, not asked about ("is there a tool for…", "what app do I use for…"). */
 const ASKS_ABOUT = /^(?:is|are|do|does|what|which|where|who|how|when|why|can|could|should|would|any)\b/;
 

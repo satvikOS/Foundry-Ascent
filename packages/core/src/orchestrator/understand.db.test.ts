@@ -217,7 +217,8 @@ describe('on', () => {
     const off = await say(coreWith(false), ASK);
     const run = await say(coreWith(true), ASK);
     const turns = (r: Run) => r.ledger.filter((x) => x.purpose === 'turn').length;
-    expect(turns(run)).toBe(turns(off) + 3);
+    // Its three parts at least; a reading that decides the turn also has the writer's step line asked for (turn.ts).
+    expect(turns(run)).toBeGreaterThanOrEqual(turns(off) + 3);
   });
 
   it('a part that was cut off is metered too', async () => {

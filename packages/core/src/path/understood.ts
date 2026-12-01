@@ -117,8 +117,8 @@ export const PRECEDENCE: Readonly<Record<WeighedField, readonly Row[]>> = {
   answer: [
     row('the rule counted as proof what the people or the record deny', (w) => w.conflict, 'reading'),
     row('a specific rule read the message', (w) => w.precise, 'rule'),
-    row('a general answer, and the reading holds what it lacks', (w) => w.generic && w.adds, 'reading'),
-    row('a general answer', (w) => w.generic, 'rule'),
+    // A general answer is a template; the writer, given the reading, answers what they asked (lab, 2026-12-01).
+    row('a general answer', (w) => w.generic, 'reading'),
     row('no rule, or only near words', () => true, 'reading'),
   ],
   kind: [

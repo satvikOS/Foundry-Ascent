@@ -888,7 +888,9 @@ function readTurn(input: PathTurnInput, decision: Decision, u: Understanding): R
     made === null &&
     decision.step !== null &&
     (u.kind === 'next' || u.also.includes('next')) &&
-    WHERE_NOW.test(plain(message))
+    WHERE_NOW.test(plain(message)) &&
+    // Once in a conversation: shown already, the writer goes on from it.
+    !(input.earlierReplies ?? []).some((r) => r.includes(CARD_HEAD))
       ? positionCard(input, decision)
       : null;
   const lead = privacy ?? where ?? (made === null ? null : { text: made.text, voice: made.voice });

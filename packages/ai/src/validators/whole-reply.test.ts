@@ -476,6 +476,20 @@ describe('a reply that came without its step line', () => {
     expect(gate.stepDue).toBe(false);
   });
 
+  it('with one too long to keep, is asked for again rather than the old step kept', () => {
+    const gate = gateOf(true);
+    const long =
+      'NEXT: Go back to the two who waited and ask each of them, in person this week at the studio, what that one lost day cost them in classes, money and students who left | DONE: Both answered';
+    gate.open();
+    gate.push(`${BODY}\n${long}`);
+    gate.end();
+    expect(gate.stepDue).toBe(true);
+    const tail = gate.settleStep(
+      'NEXT: Ask the 2 who waited what that day cost them | DONE: Both answered',
+    ).units;
+    expect(tail.map((u) => u.text).join('')).toMatch(/\*\*Next:\*\* Ask the 2 who waited/);
+  });
+
   it('with none in time, has the play’s step; without the ask, has it at once', () => {
     const late = gateOf(true);
     late.push(BODY);

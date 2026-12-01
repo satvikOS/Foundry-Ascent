@@ -60,12 +60,11 @@ export function positionCard(
   const title = stages[at]?.title ?? decision.stageTitle;
   const short = (c: { readonly id: string; readonly title: string }): string =>
     nameOf(c).replace(/\s*\([^)]*\)/gu, '');
-  const proven: string[] = state.criteria
-    .filter((c) => c.status !== 'open')
-    .map(
-      (c) =>
-        `${short(c.criterion)}${c.evidence === null || c.evidence.trim() === '' ? '' : `: ${cell(c.evidence, 8)}`}`,
-    );
+  // Proven is what their record shows: a criterion taken as done with no evidence (a stage they were placed at) is not.
+  const shows = state.criteria.filter(
+    (c) => c.status !== 'open' && c.evidence !== null && c.evidence.trim() !== '',
+  );
+  const proven: string[] = shows.map((c) => `${short(c.criterion)}: ${cell(c.evidence ?? '', 8)}`);
   // A fact of their record that no criterion shows yet is what they have too, and the first of it.
   if (known !== null && known.trim() !== '' && !proven.some((p) => p.includes(known.slice(0, 20))))
     proven.unshift(cell(known, 14));
@@ -90,7 +89,7 @@ export function positionCard(
   const drawing = ['```mermaid', 'flowchart LR', ...nodes, ...edges, '```'].join('\n');
   // Said aloud it is short (a call has some 65 words): what is met is named, never read out of their evidence; what is open
   // is the writer's to say, as what blocks them.
-  const met = state.criteria.filter((c) => c.status !== 'open').map((c) => short(c.criterion));
+  const met = shows.map((c) => short(c.criterion));
   const shown = met.length === 0 ? '' : `; done so far: ${met.slice(0, 2).join(' and ')}`;
   return {
     text: `${table}\n\n${drawing}`,

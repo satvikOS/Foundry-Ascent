@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readMermaid } from '@foundry/ai';
 
-import { NO_READS } from './testing/inputs.js';
+import { NO_READS, memory } from './testing/inputs.js';
 import { onStep, readTurnOf, replyOf, understood } from './testing/understood.js';
 
 /** "Where am I, what now?" for an invented preserves stall: code's card of where it stands, then what they need. */
@@ -26,6 +26,31 @@ describe('their position, as code draws it', () => {
     expect(drawing.match(/\(You are here: /gu)).toHaveLength(1);
     expect(t.prompt.lead?.voice).toMatch(/^You are on stage \d of 7, /u);
     expect(t.prompt.diagnose?.blocking).toBeTruthy();
+  });
+
+  it('counts as proven only what their record shows, never a stage they were placed at', () => {
+    const talks = memory({
+      type: 'evidence',
+      title: 'Talks',
+      content: 'Six market managers interviewed; four said spoiled fruit costs them every week.',
+    });
+    const t = readTurnOf(LOST, understood({ kind: 'next' }), { reads: { ...NO_READS, memory: [talks] } });
+    const rows = (t.prompt.lead?.text ?? '').split('\n').filter((r) => /^\| (?!Stage|---)/u.test(r));
+    const proven = rows.map((r) => r.split('|')[2]?.trim() ?? '').filter((c) => c !== '');
+    expect(proven.length).toBeGreaterThan(0);
+    // Each is a fact of theirs, or a criterion with its evidence after a colon: none is a bare name.
+    for (const c of proven)
+      expect(c === 'nothing yet' || c.includes(':') || /interviewed|managers/u.test(c)).toBe(true);
+  });
+
+  it('opens once in a conversation: asked again, the writer goes on from it', () => {
+    const first = readTurnOf(LOST, understood({ kind: 'next' }), ON);
+    const again = readTurnOf('ok now what', understood({ kind: 'next' }), {
+      ...ON,
+      earlierReplies: [first.prompt.lead?.text ?? ''],
+    });
+    expect(first.prompt.reading?.opened).toBe('position');
+    expect(again.prompt.reading?.opened).not.toBe('position');
   });
 
   it('opens a plain "what now" too', () => {

@@ -2344,10 +2344,17 @@ export class SentenceGate {
     if (!whole && this.#figureCut && (guidance.calc ?? []).length === 0)
       this.#addWhole(NO_GUESS[channel], units);
     if (!whole) this.#addWhole(composedWhole(guidance, channel, this.#releasedText), units);
-    // A reply that came whole without its step line: it stands, and its step is asked for once more.
+    // A reply that came whole without its step line, or with one too long to keep: it stands, and its step is asked for
+    // once more (else the step they were on stays, whatever they just reported: lab, 2026-12-01).
+    const tooLong =
+      this.#nextRaw !== '' &&
+      checkStep(this.#nextRaw, guidance, {
+        founderText: this.#options.founderText ?? '',
+        known: `${this.#figures ?? ''}\n${guidance.said ?? ''}`,
+      }).reason === 'long';
     if (
       whole &&
-      this.#nextRaw === '' &&
+      (this.#nextRaw === '' || tooLong) &&
       this.#options.asksStep === true &&
       guidance.fit !== undefined &&
       guidance.fit.keeps !== true &&
