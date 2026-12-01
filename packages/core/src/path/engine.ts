@@ -977,6 +977,26 @@ function recordTexts(input: DecideInput): string[] {
   ].filter((t) => t.trim() !== '');
 }
 
+/** Another team, founder or company, or who may see what they keep here. */
+const OTHERS_OR_SEEING =
+  /\b(?:other|another|their|that|the)\s+(?:[\w-]+\s+){0,3}(?:teams?|founders?|startups?|compan(?:y|ies)|ventures?|groups?|cohort)\b|\bcan\s+(?:they|he|she|anyone|people|others|everyone)\s+(?:see|read|access|look at)\b/i;
+
+/**
+ * A reading that is about another team, or who may see what is kept here, as the turn rests on it: the privacy answer,
+ * and no figure of theirs (what another team charges is never a sum of this venture's).
+ */
+function asPrivacy(read: Understanding, message: string): Understanding {
+  if (read.kind !== 'privacy' && !(read.also.includes('privacy') && OTHERS_OR_SEEING.test(message)))
+    return read;
+  return {
+    ...read,
+    kind: 'privacy',
+    also: read.also.filter((k) => k !== 'privacy' && k !== 'sum'),
+    sums: [],
+    missing: null,
+  };
+}
+
 /** The reading as the turn may rest on it; null: none, or of a turn a wellbeing or conflict risk is found on. */
 export function readingFor(input: DecideInput): Understanding | null {
   const earlier = input.earlierMessages ?? [];
@@ -987,7 +1007,7 @@ export function readingFor(input: DecideInput): Understanding | null {
     titles: input.playbook.plays.map((p) => p.title),
     sum: askedSum(input.understanding, { message: input.message, earlier, record: recordTexts(input) }),
   });
-  return speaks(read) ? read : null;
+  return speaks(read) ? asPrivacy(read, input.message) : null;
 }
 
 /** What this turn is and what it must say next. */

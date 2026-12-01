@@ -753,3 +753,24 @@ describe('who decides, once', () => {
     expect(decision.step?.view.doneWhen).toMatch(/^A lawyer has read the letter/);
   });
 });
+
+describe('a question about another team', () => {
+  const message =
+    'is the cider club doing markets too? what do they charge a stall. and can they see our notes on here';
+  const read = understood({
+    kind: 'question',
+    also: ['sum', 'privacy'],
+    ask: 'what the cider club charges, and whether they can see our notes',
+    sums: [sumOf({ asked: true })],
+  });
+  it('is answered as privacy, with no figure of theirs', () => {
+    const t = readTurnOf(message, read);
+    expect(t.decision.play?.id).toBe('other-teams-privacy');
+    expect(t.decision.reading?.sums).toEqual([]);
+    expect(t.decision.reading?.kind).toBe('privacy');
+  });
+  it('stays a sum where privacy is read and no other team or seeing is asked about', () => {
+    const t = readTurnOf('what do we keep on a jar at 9 dollars', { ...read, also: ['privacy'] });
+    expect(t.decision.reading?.kind).toBe('question');
+  });
+});

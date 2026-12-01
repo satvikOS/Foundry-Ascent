@@ -3,3 +3,8 @@
 # nothing (the test's own local TLS server) and was removed in the next commit; the test now creates its key with
 # openssl at run time. The key in history must never be used for anything.
 82dfa4c0b93821621ad1e6cddbdbd19722d78d89:packages/ai/src/gateway/http-agent.test.ts:private-key:10
+# 81114e1 and 44b46e8 (2026-10-31): ops/lab/tests/test_face.py holds KEY = "hg-test-...", a made-up value the face
+# lab's tests pass to a fake HeyGen client. It is no key of any account and opens nothing; the scheduled full-history
+# scan flags it under generic-api-key.
+81114e1677f92b18107dab6dae51c5997a14857c:ops/lab/tests/test_face.py:generic-api-key:15
+44b46e8cd875b851ad7069ca45cdc70f898b4a48:ops/lab/tests/test_face.py:generic-api-key:15
