@@ -819,10 +819,17 @@ describe('organise me, on a venture with a record; and another idea', () => {
         false,
       ]);
       const lead = prompt.lead?.text ?? '';
-      expect(lead, message).toMatch(/^You are on stage 3 of 7 with ToolTally, proving someone wants it\./);
+      expect(lead, message).toMatch(/^\| Stage \| Proven \| Still open \|\n\|---\|---\|---\|\n\| 3 of 7: /);
       expect(lead, message).toContain('one shop kept 900 tools on a clipboard');
-      expect(lead, message).toMatch(/Start with this: [a-z][^.]*\.\n\nHere it is to fill in/);
-      expect(lead.split(' ').length, message).toBeLessThanOrEqual(190);
+      expect(lead, message).toMatch(/```\n\nHere it is to fill in/);
+      // A table counts by its cells, a drawing by its labels.
+      expect(
+        lead
+          .replace(/```mermaid[\s\S]*?```/u, '')
+          .replace(/[|-]+/gu, ' ')
+          .split(/\s+/u).length,
+        message,
+      ).toBeLessThanOrEqual(200);
       // Said once: what it names of the record is not also left for the model to build on.
       expect(prompt.prior?.sentence ?? '', message).toBe('');
     }

@@ -146,6 +146,7 @@ def test_what_a_run_can_afford_follows_its_price() -> None:
         "qwen.qwen3-next-80b-a3b",
         "us.amazon.nova-micro-v1:0",
         "us.amazon.nova-lite-v1:0",
+        "us.anthropic.claude-haiku-4-5-20251001-v1:0",
     ]
     assert bench.arms(LAB, NOVA) == every[:2]
     assert 50 <= bench.affordable(LAB, every, 2.0) < len(CASES)

@@ -92,6 +92,7 @@ describe('the candidates', () => {
       'qwen.qwen3-next-80b-a3b',
       'us.amazon.nova-micro-v1:0',
       'us.amazon.nova-lite-v1:0',
+      'us.anthropic.claude-haiku-4-5-20251001-v1:0',
     ]);
   });
 
@@ -110,8 +111,9 @@ describe('the candidates', () => {
     };
     expect(of(`${NOVA}@low`)).toBeGreaterThan(of(`${NOVA}@none`));
     expect(of('openai.gpt-oss-20b-1:0@low')).toBeGreaterThan(0);
-    // A whole case on every candidate stays small beside the cap.
-    expect(ARMS.reduce((n, a) => n + worstUsd(a, p), 0)).toBeLessThan(0.3);
+    // A whole case on every candidate stays small beside the cap (Claude Haiku 4.5, at Claude's rates, is most of it; the
+    // bench reads fewer cases the more the candidates cost).
+    expect(ARMS.reduce((n, a) => n + worstUsd(a, p), 0)).toBeLessThan(0.4);
   });
 });
 

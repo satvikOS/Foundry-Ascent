@@ -1,9 +1,12 @@
 import { ExternalLink } from 'lucide-react';
-import { memo, type ReactNode } from 'react';
-import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
+import { createContext, lazy, memo, Suspense, useContext, useMemo, type ReactNode } from 'react';
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { cn } from '@/lib/utils';
+
+import { DiagramDrawing } from './mermaid/drawing';
+import { OverflowRegion } from './overflow-region';
 
 /*
  * Safe Markdown for model answers, memory content and documents:
@@ -13,7 +16,11 @@ import { cn } from '@/lib/utils';
  *   - images are NOT loaded (a model could be steered into emitting tracking/exfiltration URLs) —
  *     they render as their alt text;
  *   - links open in a new tab with rel="noopener noreferrer nofollow" and an external-link icon;
- *   - evidence citations like [E3] can be rendered as custom chips via `renderCitation`.
+ *   - evidence citations like [E3] can be rendered as custom chips via `renderCitation`;
+ *   - a ```mermaid block that is a small flowchart is drawn as a diagram (`mermaid/`, loaded only when a block
+ *     appears); anything else in one shows as code, and while its fence is still open in a streaming reply it shows
+ *     "Drawing diagram…";
+ *   - tables and diagrams wider than the column scroll sideways inside themselves, never the page.
  */
 
 interface MdNode {
@@ -68,6 +75,52 @@ export function urlTransform(url: string): string {
   return SAFE_LINK.test(allowed) ? allowed : '';
 }
 
+/** The diagram module (and, through it, Mermaid): fetched the first time a reply holds a ```mermaid block. */
+const MermaidBlock = lazy(() => import('./mermaid/mermaid-block'));
+
+/** The text being rendered and whether more of it is still arriving: how a code block knows its fence is open. */
+const MarkdownSource = createContext<{ text: string; streaming: boolean }>({ text: '', streaming: false });
+
+interface HastNode {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: { className?: unknown };
+  children?: HastNode[];
+}
+
+function hastText(node: HastNode): string {
+  if (node.type === 'text') return node.value ?? '';
+  return (node.children ?? []).map(hastText).join('');
+}
+
+/** A fenced block's source ends with its closing fence (``` or ~~~ on a line of its own). */
+const CLOSING_FENCE = /\n[ \t]{0,3}(?:`{3,}|~{3,})[ \t]*$/;
+
+/** `pre` for a ```mermaid block: the diagram, its placeholder while the fence is open, or the code. */
+function Pre({ children, node }: { children?: ReactNode } & ExtraProps) {
+  const source = useContext(MarkdownSource);
+  const plain = (
+    <pre className="my-3 overflow-x-auto rounded-lg border border-border bg-muted p-3 leading-relaxed">
+      {children}
+    </pre>
+  );
+  const code = (node?.children as HastNode[] | undefined)?.find((child) => child.tagName === 'code');
+  const classes = code?.properties?.className;
+  if (!code || !Array.isArray(classes) || !classes.includes('language-mermaid')) return plain;
+  const start = node?.position?.start.offset;
+  const end = node?.position?.end.offset;
+  const closed =
+    start !== undefined && end !== undefined && CLOSING_FENCE.test(source.text.slice(start, end));
+  // An unclosed fence in a finished reply is not a diagram: show what was written.
+  if (!closed && !source.streaming) return plain;
+  return (
+    <Suspense fallback={<DiagramDrawing />}>
+      <MermaidBlock source={hastText(code)} writing={!closed} fallback={plain} />
+    </Suspense>
+  );
+}
+
 interface MarkdownProps {
   children: string;
   className?: string;
@@ -75,6 +128,8 @@ interface MarkdownProps {
   renderCitation?: (key: string) => ReactNode;
   /** Smaller type for side panels. */
   size?: 'default' | 'sm';
+  /** More text is still arriving (a reply being streamed): an open ```mermaid fence shows "Drawing diagram…". */
+  streaming?: boolean;
 }
 
 function buildComponents(renderCitation: MarkdownProps['renderCitation']): Components {
@@ -144,19 +199,25 @@ function buildComponents(renderCitation: MarkdownProps['renderCitation']): Compo
         </code>
       );
     },
-    pre: ({ children }) => (
-      <pre className="my-3 overflow-x-auto rounded-lg border border-border bg-muted p-3 leading-relaxed">
-        {children}
-      </pre>
-    ),
+    pre: Pre,
+    // Words never break mid-word inside a cell, and a cell is never squeezed below a readable measure: a table wider
+    // than the column scrolls inside its own box.
     table: ({ children }) => (
-      <div className="my-3 overflow-x-auto rounded-lg border border-border">
-        <table className="w-full border-collapse text-left text-small">{children}</table>
-      </div>
+      <OverflowRegion label="Table" className="my-3 rounded-lg border border-border">
+        <table className="w-full border-collapse text-left text-small [overflow-wrap:normal]">
+          {children}
+        </table>
+      </OverflowRegion>
     ),
-    thead: ({ children }) => <thead className="bg-muted/60">{children}</thead>,
-    th: ({ children }) => <th className="border-b border-border px-3 py-2 font-medium">{children}</th>,
-    td: ({ children }) => <td className="border-b border-border px-3 py-2 align-top">{children}</td>,
+    thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
+    th: ({ children }) => (
+      <th className="min-w-[8.5rem] border-b border-border px-3 py-2 align-bottom font-medium">{children}</th>
+    ),
+    td: ({ children }) => (
+      <td className="min-w-[8.5rem] border-b border-border px-3 py-2 align-top [tr:last-child>&]:border-b-0">
+        {children}
+      </td>
+    ),
     input: ({ checked, type }) =>
       type === 'checkbox' ? (
         <input
@@ -172,7 +233,14 @@ function buildComponents(renderCitation: MarkdownProps['renderCitation']): Compo
 
 const defaultComponents = buildComponents(undefined);
 
-function MarkdownImpl({ children, className, renderCitation, size = 'default' }: MarkdownProps) {
+function MarkdownImpl({
+  children,
+  className,
+  renderCitation,
+  size = 'default',
+  streaming = false,
+}: MarkdownProps) {
+  const source = useMemo(() => ({ text: children, streaming }), [children, streaming]);
   return (
     <div
       data-slot="markdown"
@@ -182,14 +250,16 @@ function MarkdownImpl({ children, className, renderCitation, size = 'default' }:
         className,
       )}
     >
-      <ReactMarkdown
-        skipHtml
-        remarkPlugins={[remarkGfm, remarkCitations]}
-        urlTransform={urlTransform}
-        components={renderCitation ? buildComponents(renderCitation) : defaultComponents}
-      >
-        {children}
-      </ReactMarkdown>
+      <MarkdownSource.Provider value={source}>
+        <ReactMarkdown
+          skipHtml
+          remarkPlugins={[remarkGfm, remarkCitations]}
+          urlTransform={urlTransform}
+          components={renderCitation ? buildComponents(renderCitation) : defaultComponents}
+        >
+          {children}
+        </ReactMarkdown>
+      </MarkdownSource.Provider>
     </div>
   );
 }

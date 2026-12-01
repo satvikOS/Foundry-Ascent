@@ -22,6 +22,8 @@ export interface Opening {
 
 export interface OpeningContext {
   readonly yesNo: boolean;
+  /** They ask yes or no, by a choice or a tag ("…, is that right?"). */
+  readonly asksYes?: boolean;
   readonly today: string;
   readonly referral: Play['referral'];
   readonly message: string;
@@ -62,9 +64,15 @@ const sumContext = (u: Understanding, message: string, c?: OpeningContext): SumC
 export const sumOfReading = (u: Understanding, s: Understanding['sums'][number], message = ''): string =>
   sumSaid(s, sumContext(u, message)).text;
 
+/** A figure asked in so many words ("how much", "what do I keep"), beside a yes or no. */
+const ASKS_A_FIGURE =
+  /\bhow (?:much|many|long|often|far)\b|\bwhat (?:do|does|did|would|will|can) (?:i|we) (?:make|keep|earn|get|clear|pay|charge)\b|\bwhat(?:['’]s| is| are)? (?:the |my |our )?(?:figure|number|total|margin|profit|share|rate)\b|\bper (?:hour|day|week|month)\b/iu;
+
 function sumOpening(u: Understanding, message: string, c: OpeningContext): Opening | null {
   const asked = u.sums.filter((s) => s.asked).slice(0, 2);
   if (asked.length === 0) return null;
+  // Asked yes or no of their own figures, the answer is the yes or no: the sums go to the writer, never before it.
+  if ((c.asksYes ?? c.yesNo) && !ASKS_A_FIGURE.test(message)) return null;
   const said = asked.map((s) => sumSaid(s, sumContext(u, message, c)));
   const aside = said.map((s) => s.aside).find((a) => a !== '') ?? '';
   return {

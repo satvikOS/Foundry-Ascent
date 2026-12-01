@@ -29,7 +29,7 @@ name: Ops - conversation lab
 #           the client and held-out scenarios with a turn's own prompt, checks and sums, each on every model, and the lab
 #           grades the readings against the scenarios' expectations without a judge. No app, browser or database. At most
 #           USD 2. `groups` and `scenario_ids` narrow the scenarios (empty = all of them, the first held-out group
-#           included; `heldoutb`, `heldoutc` and `heldoutd` only where they are named), `understand_model` compares one model alone,
+#           included; `heldoutb`, `heldoutc`, `heldoutd`, `heldoute` and `heldoutf` only where they are named), `understand_model` compares one model alone,
 #           `understand_sums_model` reads SUMS on that model too, beside each model's own, on the same ROUTE and JUDGE (one
 #           more arm each), and `understand_ms` sets the caps the readings are graded at. The summary prints numbers, model ids, group names and
 #           codes; the messages, the readings and each case's grades are sealed.
@@ -128,7 +128,7 @@ on:
         options: [builtin, evals]
         default: builtin
       groups:
-        description: client and understand - just these groups of scenarios, comma-separated (protocol, questions, organise, calls, arcs, numbers, news, followups, novice, odd, memory, hard, repeats, adversarial, heldout, heldoutb, heldoutc, heldoutd); empty = all but the held-out four (understand - all)
+        description: client and understand - just these groups of scenarios, comma-separated (protocol, questions, organise, calls, arcs, numbers, news, followups, novice, odd, memory, hard, repeats, adversarial, heldout, heldoutb, heldoutc, heldoutd, heldoute, heldoutf); empty = all but the held-out six (understand - all)
         type: string
         default: ''
       coach_model:
@@ -167,6 +167,7 @@ on:
           - qwen.qwen3-next-80b-a3b
           - us.amazon.nova-micro-v1:0
           - us.amazon.nova-lite-v1:0
+          - us.anthropic.claude-haiku-4-5-20251001-v1:0
         default: default
       understand_sums_model:
         description: client with understand=on - the model of the SUMS part alone (default = the deployment's, gpt-oss-120b; name the reading's model here too to sum on it); understand - read SUMS on this model too, beside each candidate's own
@@ -179,6 +180,7 @@ on:
           - qwen.qwen3-next-80b-a3b
           - us.amazon.nova-micro-v1:0
           - us.amazon.nova-lite-v1:0
+          - us.anthropic.claude-haiku-4-5-20251001-v1:0
         default: default
       understand_ms:
         description: client with understand=on - how long a turn waits for the reading, typed,voice in milliseconds (such as 4500,2500); understand - the caps it is graded at; empty = the app's own
@@ -190,8 +192,8 @@ on:
         options:
           - auto
           - us.anthropic.claude-haiku-4-5-20251001-v1:0
-          - us.amazon.nova-pro-v1:0
           - us.meta.llama4-maverick-17b-instruct-v1:0
+          - us.amazon.nova-pro-v1:0
         default: auto
       baseline_run_id:
         description: Compare with an earlier lab run (its run id; a committed ops/lab/baselines file or its public summary artifact); empty = no comparison
@@ -291,13 +293,13 @@ jobs:
             echo "::error::repeat must be a whole number from 1 to 10."
             exit 1
           fi
-          if [[ ! "${SCENARIO_GROUPS}" =~ ^([a-z]{3,12}(,[a-z]{3,12}){0,17})?$ ]]; then
+          if [[ ! "${SCENARIO_GROUPS}" =~ ^([a-z]{3,12}(,[a-z]{3,12}){0,19})?$ ]]; then
             echo "::error::groups must be empty or comma-separated group names like numbers,news."
             exit 1
           fi
           for group in ${SCENARIO_GROUPS//,/ }; do
             found=no
-            for known in protocol questions organise calls arcs numbers news followups novice odd memory hard repeats adversarial heldout heldoutb heldoutc heldoutd; do
+            for known in protocol questions organise calls arcs numbers news followups novice odd memory hard repeats adversarial heldout heldoutb heldoutc heldoutd heldoute heldoutf; do
               if [ "${group}" = "${known}" ]; then found=yes; fi
             done
             if [ "${found}" = no ]; then
@@ -317,12 +319,12 @@ jobs:
             exit 1
           fi
           case "${UNDERSTAND}" in default|off|on) ;; *) echo "::error::understand must be default, off or on."; exit 1;; esac
-          case "${UNDERSTAND_MODEL}" in default|us.amazon.nova-2-lite-v1:0|openai.gpt-oss-120b-1:0|openai.gpt-oss-20b-1:0|qwen.qwen3-next-80b-a3b|us.amazon.nova-micro-v1:0|us.amazon.nova-lite-v1:0) ;; *) echo "::error::understand_model is not one of its options."; exit 1;; esac
+          case "${UNDERSTAND_MODEL}" in default|us.amazon.nova-2-lite-v1:0|openai.gpt-oss-120b-1:0|openai.gpt-oss-20b-1:0|qwen.qwen3-next-80b-a3b|us.amazon.nova-micro-v1:0|us.amazon.nova-lite-v1:0|us.anthropic.claude-haiku-4-5-20251001-v1:0) ;; *) echo "::error::understand_model is not one of its options."; exit 1;; esac
           if [ "${SUITE}" = client ] && [ "${UNDERSTAND_MODEL}" != default ] && [ "${UNDERSTAND}" != on ]; then
             echo "::error::understand_model is for understand=on."
             exit 1
           fi
-          case "${UNDERSTAND_SUMS_MODEL}" in default|us.amazon.nova-2-lite-v1:0|openai.gpt-oss-120b-1:0|openai.gpt-oss-20b-1:0|qwen.qwen3-next-80b-a3b|us.amazon.nova-micro-v1:0|us.amazon.nova-lite-v1:0) ;; *) echo "::error::understand_sums_model is not one of its options."; exit 1;; esac
+          case "${UNDERSTAND_SUMS_MODEL}" in default|us.amazon.nova-2-lite-v1:0|openai.gpt-oss-120b-1:0|openai.gpt-oss-20b-1:0|qwen.qwen3-next-80b-a3b|us.amazon.nova-micro-v1:0|us.amazon.nova-lite-v1:0|us.anthropic.claude-haiku-4-5-20251001-v1:0) ;; *) echo "::error::understand_sums_model is not one of its options."; exit 1;; esac
           if [ "${SUITE}" = client ] && [ "${UNDERSTAND_SUMS_MODEL}" != default ] && [ "${UNDERSTAND}" != on ]; then
             echo "::error::understand_sums_model is for understand=on."
             exit 1

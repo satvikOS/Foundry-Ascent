@@ -330,7 +330,7 @@ export function LiveExchange({
       <FounderMessage text={state.pendingText} author={author} at={null} />
       <VeirMessage personaName={personaName} portraitUrl={portraitUrl}>
         {state.streamedText ? (
-          <Markdown renderCitation={renderStreamedCitation} className={ANSWER_PROSE}>
+          <Markdown renderCitation={renderStreamedCitation} className={ANSWER_PROSE} streaming={streaming}>
             {conversationAnswer(state.streamedText)}
           </Markdown>
         ) : null}

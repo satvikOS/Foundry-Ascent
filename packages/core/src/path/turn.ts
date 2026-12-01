@@ -11,6 +11,7 @@ import { type pathRepo } from '@foundry/db';
 
 import { saysStanding, type PathPromptGuidance } from './ai-adapter.js';
 import { ofAnotherBusiness, otherBusinessesIn } from './other-business.js';
+import { diagnosisOf, positionCard } from './position.js';
 import {
   arcOf,
   briefOf,
@@ -631,6 +632,7 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
     ...(talks && decision.firstTimeNow ? { firstTimeNow: true } : {}),
     ask: asked,
     ...(lead === null ? {} : { lead }),
+    ...(lead?.text.includes(CARD_HEAD) === true ? { diagnose: diagnosisOf(input, decision) } : {}),
     ...(read === null && lead !== null && deniedLead(input, decision)?.text === lead.text
       ? { denies: true }
       : {}),
@@ -672,7 +674,10 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
     ...(more.length === 0 ? {} : { more }),
     ...(parts.length === 0 ? {} : { parts }),
     ...(limits.length === 0 ? {} : { limits }),
-    ...(lead !== null && read === null && givesOrders(input, decision) ? { orders: true } : {}),
+    // Under their position card the writer says what not to do yet: its own sentences are not orders beside the step.
+    ...(lead !== null && read === null && givesOrders(input, decision) && !lead.text.includes(CARD_HEAD)
+      ? { orders: true }
+      : {}),
     ...(decision.message || decision.fills || u?.kind === 'draft' || u?.also.includes('draft') === true
       ? { draft: true }
       : {}),
@@ -865,6 +870,7 @@ function readTurn(input: PathTurnInput, decision: Decision, u: Understanding): R
     replies: input.earlierReplies ?? [],
     textAsked: text,
     yesNo,
+    asksYes,
     today: input.today,
     referral: decision.referral,
   });
@@ -876,8 +882,17 @@ function readTurn(input: PathTurnInput, decision: Decision, u: Understanding): R
         ? { ...opening, ...(holdsLead(input, decision) ?? {}) }
         : opening;
   const privacy = told === '' ? null : privacyLead(told);
-  const lead = privacy ?? (made === null ? null : { text: made.text, voice: made.voice });
-  const opened = privacy !== null ? 'privacy' : (made?.kind ?? null);
+  // "Where am I, what now?": their position opens, code's card, when nothing else does.
+  const where =
+    privacy === null &&
+    made === null &&
+    decision.step !== null &&
+    (u.kind === 'next' || u.also.includes('next')) &&
+    WHERE_NOW.test(plain(message))
+      ? positionCard(input, decision)
+      : null;
+  const lead = privacy ?? where ?? (made === null ? null : { text: made.text, voice: made.voice });
+  const opened = privacy !== null ? 'privacy' : where !== null ? 'position' : (made?.kind ?? null);
   const progress = decision.kind === 'report' ? (reportLead({ ...decision, news: null })?.text ?? '') : '';
   const counted = u.result === null && u.sums.length === 0 ? (toldCounts(message)?.text ?? '') : '';
   const praised =
@@ -1819,22 +1834,25 @@ const nameOf = (c: { readonly id: string; readonly title: string }): string =>
 const countedName = (c: { readonly id: string; readonly title: string }): string =>
   CRITERION_COUNTED[c.id] ?? nameOf(c).replace(/^(?:ten|five|three|twenty|\d+) /i, '');
 
+/** The head of code's position card. */
+const CARD_HEAD = '| Stage | Proven | Still open |';
+
 /** They ask where they stand, or for the way ahead; else only what to do. */
 const ASKS_WHERE =
   /\borgani[sz]e\w*\b|\bwhere (?:am|are|do|does|should|would|can)\b|\bstage\b|\bpath\b|\bplan\b|\broad ?map\b|\bnext\b|\bstart(?:ed)?\b|\bbegin\b|\bschedule\b|\bi am (?:a )?(?:student founder|lost|overwhelmed)\b|\bmy idea is\b|\bwhat (?:should|do) (?:i|we) (?:do|work on|focus on|be doing)\b|\bidea\b/;
 
+/** A next ask that is about where they stand ("what now?", "what should I do?", "where does that leave me?"), not a next
+ * month or a next customer. */
+const WHERE_NOW =
+  /\bwhere (?:am|are|do|does|should) (?:i|we|that leave)\b|\bwhat (?:should|do) (?:i|we) (?:do|work on|focus on|be doing)\b|\bwhat(?:['’]s| is)? next\b|\bnext step\b|\b(?:do|doing) next\b|\bwhat now\b|\bnow what\b|\bi am here\b|\bi(?:['’]m| am) (?:lost|stuck)\b|\borgani[sz]ed?\b/;
+
 /** Where they stand and what is missing, said by a mentor: the answer to "get me organized". */
 function overviewLead(input: PathTurnInput, decision: Decision, start: Start | null): Lead {
-  const { state, missing, step, then, news } = decision;
+  const { state, step, then, news } = decision;
   const name = bare(input.venture.name);
   const fact = concreteFact(input.reads.memory, input.continuity.founderFirstName ?? '', input.today);
-  const have = state.criteria
-    .filter((c) => c.status !== 'open' && (c.by === 'path' || c.by === 'record'))
-    .slice(-3)
-    .map((c) => nameOf(c.criterion));
   const first = step?.view.items.find((i) => !i.done);
   const stage = `You are on stage ${String(state.stageIndex + 1)} of ${String(decision.stageCount)}${name === '' ? '' : ` with ${name}`}, ${STAGE_DOING[state.stage]}.`;
-  const misses = missing.length > 0 ? `Still missing: ${listed(missing.map(nameOf))}.` : '';
   const starts = first === undefined ? '' : `Start with this: ${lowerFirst(bare(first.do))}.`;
   const opens = decision.firstTimeNow ? 'Never having done this is fine: we take it one part at a time.' : '';
   const fits = timeFits(input, decision);
@@ -1873,7 +1891,7 @@ function overviewLead(input: PathTurnInput, decision: Decision, start: Start | n
     return { text: joined(news.means, told, go), voice: joined(news.spoken, firstSentence(go)) };
   }
   // Where they stand was just said, or is not what they ask: only where to start, with how.
-  const saidBefore = (input.earlierReplies ?? []).some((r) => r.includes(stage));
+  const saidBefore = (input.earlierReplies ?? []).some((r) => r.includes(stage) || r.includes(CARD_HEAD));
   if (saidBefore || news !== null || decision.play !== null || !ASKS_WHERE.test(plain(input.message))) {
     const how = first === undefined || first.how === '' ? '' : sentence(first.how);
     const blank = start === null && plan === '' ? nextBlank(input, decision) : '';
@@ -1899,25 +1917,17 @@ function overviewLead(input: PathTurnInput, decision: Decision, start: Start | n
       ),
     };
   }
+  // Where they stand, as code says it: the card, then the writer's diagnosis (docs/architecture/founder-path.md, "Where am I").
+  const card = positionCard(input, decision, fact);
+  const before = joined(opens, fits);
   return {
-    text: `${joined(
-      opens,
-      stage,
-      have.length > 0 ? `You already have ${listed(have)}.` : '',
-      fact === null ? '' : `What you know so far: ${fact}.`,
-      misses,
-      fits,
-      plan === '' ? starts : 'In this order:',
-    )}${plan}${block}`,
+    text: `${before === '' ? '' : `${before}\n\n`}${card.text}${plan === '' ? '' : `\n\nIn this order:${plan}`}${block}`,
     voice: joined(
       opens === '' ? '' : 'First time is fine.',
-      stage,
-      missing.length > 0 && start === null
-        ? `Still missing: ${listed(missing.slice(0, 2).map(nameOf))}.`
-        : '',
+      card.voice,
       plan !== '' && then.length > 0
         ? `${starts} Then ${lowerFirst(bare(then[0]?.title ?? ''))}.`
-        : `${starts} ${start?.voice ?? ''}`,
+        : (start?.voice ?? ''),
     ),
   };
 }

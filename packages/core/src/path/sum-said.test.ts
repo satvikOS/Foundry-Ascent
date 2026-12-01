@@ -27,6 +27,8 @@ describe('a figure as a mentor says it', () => {
     ['the profit per lamp', 'The profit per lamp comes to $42: 6 × $7.'],
     ['direct costs of the fair', 'Direct costs of the fair come to $42: 6 × $7.'],
     ['', 'That comes to $42: 6 × $7.'],
+    ['you keep', 'You keep $42: 6 × $7.'],
+    ['Lampworks keeps a month', 'Lampworks keeps $42 a month: 6 × $7.'],
   ])('%s: %s', (label, text) => {
     expect(said({ ...money, label })).toBe(text);
   });

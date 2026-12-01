@@ -100,6 +100,10 @@ const NEEDED = /^(?:the )?(?:number of )?(.*?)\s*\b(?:needed|required|you need|y
 const TO_REACH =
   /^(?:the )?(?:number of )?(\p{L}[\p{L} -]{1,24}?) to ((?:cover|break|earn|pay|reach|make|get|match|recover)\b.*)$/iu;
 
+/** Who ends up with money, and the verb that says so: "you keep", "the studio clears", "TackMurmur keeps a month". */
+const WHO_KEEPS =
+  /^((?:you|we|they|i|he|she|it|the [\p{L}-]+|your [\p{L}-]+|\p{Lu}[\p{L}-]*)) (keeps?|makes?|earns?|nets?|clears?|pockets?|takes? home|brings? in|gets?|loses?|spends?|owes?)((?: (?:a|per|each|every|in|on|from|after|of) [\p{L}\d ,'’-]{1,40})?)$/u;
+
 const isBare = (said: string): boolean => /^(?:about )?[\d,.]+$/u.test(said);
 
 /** A count with what it is of, where the figure alone does not say it. */
@@ -113,6 +117,9 @@ function named(label: string, said: string): string {
   // A question nothing could be put into.
   if (/^(?:what|how|whether|which|who|when|where|if)\b/iu.test(label)) return `That comes to ${said}`;
   const what = lowerFirst(label).replace(/^the (?=(?:runway|break.?even))/u, '');
+  // A label that is a clause ("you keep", "TackMurmur keeps"): the figure is what it says, "You keep $351".
+  const clause = WHO_KEEPS.exec(label);
+  if (clause !== null) return `${upperFirst(clause[1] ?? '')} ${clause[2] ?? ''} ${said}${clause[3] ?? ''}`;
   if (/^(?:your |the )?runway\b/u.test(what)) return `Your money lasts ${said}`;
   if (/^(?:your |the )?break.?even\b/u.test(what)) return `You break even at ${said}`;
   if (

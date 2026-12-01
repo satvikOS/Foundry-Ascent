@@ -413,3 +413,4 @@ export {
   type GateUnit,
   type SentenceGateOptions,
 } from './validators/sentence-gate.js';
+export { labelsAsList, mermaidWords, readMermaid, type MermaidRead } from './validators/mermaid.js';

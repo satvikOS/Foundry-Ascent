@@ -336,10 +336,15 @@ describe('the ask', () => {
     });
     expect(turn.prompt.ask).toBeNull();
     const lead = turn.prompt.lead?.text ?? '';
-    expect(lead).toMatch(/^You are on stage 3 of 7 with ReagentLoop, proving someone wants it\./);
-    expect(lead).toContain('first paying customers');
-    expect(lead).toContain('What you know so far: you interviewed 15 lab managers');
-    expect(lead).toContain('Start with this: list the people you can reach this week.');
+    // Where it stands, as code's card: the stage, what is proven and still open, and the stages drawn.
+    expect(lead).toMatch(/^\| Stage \| Proven \| Still open \|\n\|---\|---\|---\|\n\| 3 of 7: /);
+    expect(lead).toContain('you interviewed 15 lab managers');
+    expect(lead).toContain('ten interviews about the last time it happened: 15 interviews with lab managers');
+    expect(lead).toMatch(/\| an experiment with a pass line[^|]* has run \|/);
+    expect(lead).toMatch(
+      /```mermaid\nflowchart LR\n {2}S1\[[^\]]+\]\n {2}S2\[[^\]]+\]\n {2}S3\(You are here: /,
+    );
+    expect(turn.prompt.diagnose?.blocking).toBeTruthy();
     // Spoken, it is where they stand, what is missing and the start.
     const voice = turn.prompt.lead?.voice ?? '';
     expect(voice).not.toContain('What you know so far');

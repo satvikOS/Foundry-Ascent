@@ -223,7 +223,8 @@ describe('a conversation like the client’s (synthetic wording)', () => {
     if (last?.event !== 'turn.completed') throw new Error('not completed');
     const answer = last.turn.response?.answer ?? '';
     // Where they stand, on screen before the model wrote a word.
-    expect(shownAtStart).toMatch(/^You are on stage 3 of 7 with BenchTally, proving someone wants it\./);
+    expect(shownAtStart).toMatch(/^\| Stage \| Proven \| Still open \|\n\|---\|---\|---\|\n\| 3 of 7: /u);
+    expect(shownAtStart).toContain('```mermaid\nflowchart LR\n');
     expect(answer.startsWith(shownAtStart.trim())).toBe(true);
     expect(deltas().trim()).toBe(answer);
     expect(answer).toContain('let them open the next doors for you.');

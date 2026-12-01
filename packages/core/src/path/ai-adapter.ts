@@ -30,6 +30,12 @@ export interface PathPromptGuidance {
   } | null;
   /** What the server says first, word for word (`PromptGuidance.lead`). */
   readonly lead?: { readonly text: string; readonly voice: string };
+  /** What the writer says after their position card, needs before wants (`PromptGuidance.diagnose`). */
+  readonly diagnose?: {
+    readonly blocking: string;
+    readonly premature: string | null;
+    readonly notYet: string | null;
+  };
   /** What the server answers with when the model gave too little of an answer. */
   readonly fallback?: { readonly text: string; readonly voice: string };
   /** What of the program's answer the conversation has not said yet, in order (`PromptGuidance.more`). */

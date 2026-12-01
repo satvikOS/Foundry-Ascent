@@ -6,7 +6,7 @@ import { figuresIn, type Figure, type Period } from './figures.js';
  * margins against markups, conversions between periods without need, parts bigger than their wholes. Every correction
  * rewrites the expression over the same inputs; no number enters that was not given.
  */
-export type SumMend = 'ours' | 'theirs' | 'part' | 'margin' | 'time' | 'share' | 'instead';
+export type SumMend = 'ours' | 'theirs' | 'part' | 'margin' | 'time' | 'share' | 'instead' | 'minutes';
 
 type Leaf = Expr & { t: 'num' | 'name' };
 /** A leaf as its source text describes it. */

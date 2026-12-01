@@ -1544,7 +1544,7 @@ function clean(
       !isProtectedLine(u.text) &&
       (saysAgain(raw, saidSentences(kept.map((k) => k.raw).join(''))) ||
         saysNothing(raw, guidance) ||
-        echoesThem(raw, founderText) ||
+        (!TABLE_ROW.test(raw) && echoesThem(raw, founderText)) ||
         danglingLine(u.raw, kept.map((k) => k.raw).join(''), guidance))
     ) {
       leave(u, 'step_talk');
@@ -1555,12 +1555,12 @@ function clean(
     if (
       lead.size > 0 &&
       (repeatsLead(raw, lead) ||
-        restates(raw, lead, founder) ||
+        (!TABLE_ROW.test(raw) && restates(raw, lead, founder)) ||
         onlyVerdict(raw) ||
         saidInLead(raw, leadSaid) ||
         announcesLead(raw, leadSaid) ||
         refusesUnderLead(raw, lead) ||
-        (!isProtectedLine(u.text) && readsAgain(raw, guidance, lead, founder)))
+        (!isProtectedLine(u.text) && !TABLE_ROW.test(raw) && readsAgain(raw, guidance, lead, founder)))
     ) {
       leave(u, 'step_talk');
       leaned = true;
@@ -1678,6 +1678,9 @@ export function repeatsReferral(unit: string, before: string, guidance: PromptGu
     (saysWho(unit, referral) || coverage(stemsOf(referral.bring), said) >= 0.4)
   );
 }
+
+/** A row of a table: their own facts side by side, which is what it is for, never a restatement of them. */
+export const TABLE_ROW = /^\s*\|/u;
 
 const PICKS_YES_NO =
   /\b(?:yes|no|nope|yep|not|never|partly|neither|only|both|cannot|can['’]t|don['’]t|doesn['’]t|isn['’]t|won['’]t|shouldn['’]t|aren['’]t)\b/iu;

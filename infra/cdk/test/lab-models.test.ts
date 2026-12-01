@@ -208,8 +208,8 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
     expect(LAB_MODELS.client).toEqual({
       judge: [
         'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-        'us.amazon.nova-pro-v1:0',
         'us.meta.llama4-maverick-17b-instruct-v1:0',
+        'us.amazon.nova-pro-v1:0',
       ],
       coach: [
         'us.amazon.nova-2-lite-v1:0',
@@ -271,6 +271,7 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
       'qwen.qwen3-next-80b-a3b',
       'us.amazon.nova-micro-v1:0',
       'us.amazon.nova-lite-v1:0',
+      'us.anthropic.claude-haiku-4-5-20251001-v1:0',
     ]);
     const { understand: _understand, ...without } = raw();
     expect(parseLabModels(without).understand).toEqual([]);
@@ -278,10 +279,12 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
     expect(() => parseLabModels({ ...raw(), understand: [{ id: 'us.acme.model-v1:0' }] })).toThrow(
       /no price/,
     );
-    // The app reads and sums each turn with Nova 2 Lite (models.understand); no other candidate.
+    // The app reads and sums each turn with Nova 2 Lite (models.understand) and writes with Claude Haiku 4.5, the coach:
+    // of the candidates it holds those two alone.
     const granted = grantedModels(reasoningAccess(effectiveModels(loadConfig().models)));
     expect(LAB_MODELS.understand.map(foundationModelId).filter((id) => granted.includes(id))).toEqual([
       'amazon.nova-2-lite-v1:0',
+      'anthropic.claude-haiku-4-5-20251001-v1:0',
     ]);
     expect(granted.join(' ')).not.toMatch(/gpt-oss|qwen|nova-micro|nova-lite-v1/);
   });

@@ -305,7 +305,7 @@ describe('vEIR identity rules', () => {
 });
 
 describe('how the persona talks', () => {
-  it('asks for mentor-like conversation: short paragraphs, one question, no report headings', () => {
+  it('asks for mentor-like conversation: short paragraphs, one question, structure in place of words', () => {
     const prompt = buildSystemPrompt(BASE);
     expect(prompt).toContain(
       'Talk like a seasoned mentor in a real conversation, not like a report: warm, plain',
@@ -320,7 +320,7 @@ describe('how the persona talks', () => {
       'The step, its day, its sub-steps and what done means are added under your reply from <path>: never write them.',
     );
     expect(flat).toContain('3. At most one question, last, only when its answer would change the advice.');
-    expect(flat).toContain('No headings, report sections or bold labels.');
+    expect(flat).toContain('one table to compare (its words count), at most one ```mermaid flowchart');
     expect(prompt).toContain('Be direct: say plainly what you think and why, and name the gap first.');
     // The style's feedback structure is no longer rendered: replies echoed its wording (live pilot 42099643194).
     expect(prompt).not.toContain('Feedback structure:');

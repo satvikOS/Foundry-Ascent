@@ -25,6 +25,8 @@ over it at run time from the client's pack, which is never committed.
 | `c16-heldoutb.yaml`   | heldoutb    | sixteen more, written after the first were read; played only when named           |
 | `c17-heldoutc.yaml`   | heldoutc    | a third sixteen, written without sight of the second; played only when named      |
 | `c18-heldoutd.yaml`   | heldoutd    | a fourth sixteen, written without sight of the product or the others; when named  |
+| `c19-heldoute.yaml`   | heldoute    | a fifth sixteen, written without sight of the product or the others; when named   |
+| `c20-heldoutf.yaml`   | heldoutf    | a sixth sixteen, written without sight of the product or the others; when named   |
 
 The judge's hand-graded set is beside this folder (`../client-calibration.yaml`).
 

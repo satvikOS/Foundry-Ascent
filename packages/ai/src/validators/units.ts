@@ -27,8 +27,8 @@ const ABBREVIATIONS = new Set([
   'u.k',
   'ph.d',
 ]);
-/** A Markdown block line: a list item or a heading. */
-const BLOCK_LINE = /^[ \t]{0,3}(?:[-*+•][ \t]|\d{1,3}[.)][ \t]|#{1,6}[ \t])/;
+/** A Markdown block line: a list item, a heading or a table row. */
+const BLOCK_LINE = /^[ \t]{0,3}(?:[-*+•][ \t]|\d{1,3}[.)][ \t]|#{1,6}[ \t]|\|)/;
 /** Enough characters after a newline to tell whether the next line starts a block. */
 const BLOCK_LOOKAHEAD = 5;
 function lineStart(text: string, index: number): number {

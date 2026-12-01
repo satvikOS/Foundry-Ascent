@@ -90,6 +90,7 @@ export function replyOf(
   model: string,
   channel: 'text' | 'voice' = 'text',
   known = '',
+  today = TODAY,
 ): string {
   const { prompt } = turn;
   const said = [message, prompt.said ?? '', known].join('\n');
@@ -106,7 +107,7 @@ export function replyOf(
     otherVentureCanaries: [],
     founderText: message,
     guidance: prompt,
-    today: TODAY,
+    today,
     callerContinues: true,
     knownFigures,
     support,
@@ -140,7 +141,7 @@ export function replyOf(
       coverageThreshold: 0.6,
       founderText: message,
       guidance: prompt,
-      today: TODAY,
+      today,
       knownFigures,
       support,
       released: true,

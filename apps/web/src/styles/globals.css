@@ -1152,6 +1152,96 @@
 }
 
 /*
+ * Diagrams in replies (components/ui/mermaid): Mermaid's SVG arrives with its own <style> and inline styles removed,
+ * so everything it looks like is here, from the theme tokens: it follows light and dark (and a theme switch) without
+ * being drawn again, and the page needs no inline style for it. `.fa-diagram-measure` is the hidden box Mermaid lays
+ * the chart out in, under these same rules, so labels are measured in the font they are shown in.
+ */
+.fa-diagram {
+  --fa-diagram-ink: var(--foreground);
+  --fa-diagram-line: var(--muted-foreground);
+  --fa-diagram-node: var(--surface-2);
+  --fa-diagram-decision: var(--surface-3);
+  --fa-diagram-edge: var(--border-strong);
+  --fa-diagram-ground: var(--card);
+  font-family: var(--ff-ui);
+  font-size: 14px;
+  line-height: normal;
+}
+.fa-diagram:not(.fa-diagram-measure) svg {
+  display: block;
+  /* Its natural width when the column has room; on a narrow column it shrinks to three quarters at most and then
+     scrolls inside its region. */
+  width: min(var(--fa-diagram-w, 100%), max(100%, calc(var(--fa-diagram-w, 100%) * 0.75)));
+  max-width: none;
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+  font-family: var(--ff-ui);
+  font-size: 14px;
+}
+.fa-diagram text {
+  fill: var(--fa-diagram-ink);
+  font-family: var(--ff-ui);
+  font-size: 14px;
+  font-weight: 400;
+}
+/* Labels are centred on their node (Mermaid positions them for this). */
+.fa-diagram .node .label text,
+.fa-diagram .edgeLabel text {
+  text-anchor: middle;
+}
+.fa-diagram .node rect.label-container,
+.fa-diagram .node rect.basic,
+.fa-diagram .node circle,
+.fa-diagram .node ellipse,
+.fa-diagram .node path {
+  fill: var(--fa-diagram-node);
+  stroke: var(--fa-diagram-edge);
+  stroke-width: 1px;
+}
+.fa-diagram .node polygon {
+  fill: var(--fa-diagram-decision);
+  stroke: var(--fa-diagram-edge);
+  stroke-width: 1px;
+}
+.fa-diagram .node .label rect,
+.fa-diagram rect.background {
+  fill: none;
+  stroke: none;
+}
+.fa-diagram .flowchart-link,
+.fa-diagram .edgePaths path {
+  fill: none;
+  stroke: var(--fa-diagram-line);
+  stroke-width: 1.25px;
+}
+.fa-diagram .marker,
+.fa-diagram .arrowMarkerPath {
+  fill: var(--fa-diagram-line);
+  stroke: var(--fa-diagram-line);
+  stroke-width: 1px;
+}
+.fa-diagram .edgeLabel rect.background,
+.fa-diagram .edgeLabel rect {
+  fill: var(--fa-diagram-ground);
+  stroke: none;
+  opacity: 1;
+}
+.fa-diagram .edgeLabel text {
+  fill: var(--muted-foreground);
+}
+.fa-diagram-measure {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 4000px;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+/*
  * Static first paint (index.html): shown inside #root until React replaces it, so a slow network or a
  * failed script never leaves a blank page. CSS only: no script, no animation, theme from the OS.
  */
@@ -1240,6 +1330,14 @@
   }
   [data-slot='status-badge'] {
     border: 1px solid CanvasText;
+  }
+  .fa-diagram {
+    --fa-diagram-ink: CanvasText;
+    --fa-diagram-line: CanvasText;
+    --fa-diagram-node: Canvas;
+    --fa-diagram-decision: Canvas;
+    --fa-diagram-edge: CanvasText;
+    --fa-diagram-ground: Canvas;
   }
 }
 

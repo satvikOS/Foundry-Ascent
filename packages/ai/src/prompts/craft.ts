@@ -82,8 +82,8 @@ export function replyContractRules(channel: TurnChannel): string[] {
     'Greetings, thanks, wrapping up, distress and role-play follow "Conversation craft" instead.',
     channel === 'voice'
       ? '- On a call: the answer and one reason, in at most 45 words, as people speak.'
-      : '- Short paragraphs; a list only for a draft, template or parts of the answer. No headings, report sections or bold\n' +
-        '  labels. 40 to 120 words; longer only for a draft or depth they ask for.',
+      : '- At most 120 words, short paragraphs; one numbered list for steps or one table to compare (its words\n' +
+        '  count), at most one ```mermaid flowchart TD or LR when a sequence is clearer drawn.',
   ];
 }
 

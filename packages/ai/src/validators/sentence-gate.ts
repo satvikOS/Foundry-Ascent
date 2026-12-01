@@ -84,11 +84,13 @@ import {
   spokenReserve,
   wholeApplies,
   withoutDeadline,
+  TABLE_ROW,
 } from './reply-contract.js';
 import { checkStep, splitNext, withFitted, type Fitted, type UnfitReason } from './fitted-step.js';
 import { composedWhole, isWholeReply, missingOf, NO_GUESS, wholeUnit } from './whole-reply.js';
 import { bareVerdict, inQuote } from './reading.js';
 import { heldStyle, onlyStage } from './model-style.js';
+import { labelsAsList, mermaidWords, readMermaid } from './mermaid.js';
 import { saidSentences, saysAgain, type SaidSentence } from './said-before.js';
 import { danglingAsk, danglingLine, echoesThem, readsAgain, refusesUnderLead } from './second-reading.js';
 import { coverage, stemsOf } from './stems.js';
@@ -315,6 +317,8 @@ export interface SentenceGateOptions {
   support?: SupportIndex | null;
   /** What the server says first was already said (a reply that goes on from it). Default false. */
   leadSaid?: boolean;
+  /** What of this reply was shown already, when a second draft goes on from it: none of its sentences is said again. */
+  shownBefore?: string;
   /** The caller writes a whole reply that is none again ({@link SentenceGate.repair}). Default false: it is completed. */
   repairs?: boolean;
   /** The caller asks for the step line once more when a whole reply came without one ({@link SentenceGate.stepDue}). */
@@ -464,6 +468,20 @@ function words(text: string): number {
   return text.split(/\s+/).filter((w) => w !== '').length;
 }
 
+/** The writer thinking aloud and starting over ("Wait—let me recalculate", "Actually, I think you mean…"): never said. */
+const THINKS_ALOUD =
+  /^[\s*_]*(?:(?:wait|hmm+|hold on|oops|actually|scratch that|correction)\b[\s,.!—–-]*(?:let me|let['’]s|i (?:think|mean|made|got|misread|misspoke)|that(?:['’]s| is) (?:not|wrong)|no\b|sorry)|let me (?:re-?calculate|re-?do|re-?check|recompute|rework|correct|start over|fix that|try that again))/iu;
+
+/** A question put to them: its own words, outside quotation marks, end with one, and it is no label ("The weakest link?"). */
+function asksThem(unit: string): boolean {
+  const own = unit.replace(/[“"][^”"]*[”"]/gu, ' ').trim();
+  if (!/\?[)\]*_]*$/u.test(own)) return false;
+  return /\byou(?:r|['’]\p{L}+)?\b/iu.test(own) || words(own) >= 5;
+}
+
+/** Most of the writer's own words a typed whole reply holds (the prompt asks for at most 120; a little over is let stand). */
+const WHOLE_TYPED_WORDS = 140;
+
 /** Incremental sentence gate for one streamed answer. Feed chunks with `push`, then call `end` once. */
 export class SentenceGate {
   readonly #options: SentenceGateOptions;
@@ -598,6 +616,10 @@ export class SentenceGate {
   /** Units of words in quotes, held until the quote closes; whether one of them was left out. */
   #quoteQueue: GateUnit[] | null = null;
   #quoteCut = false;
+  /** What the held units are: words in quotes, a list, or a table (a list and a table are held on a typed reply). */
+  #queueKind: 'quote' | 'list' | 'table' = 'quote';
+  /** A drawing was shown: a reply holds one. */
+  #drawn = false;
   /** The reply is shown and its step line never came: the caller asks for it ({@link SentenceGate.settleStep}). */
   #stepDue = false;
   /** The figure they asked for was cut and code worked out none: the reply is written again, never left with its scraps. */
@@ -615,6 +637,12 @@ export class SentenceGate {
   /** Units of the model's own released, and the words of answer in them. */
   #modelUnits = 0;
   #answerWords = 0;
+  /** The writer started over aloud: the rest of that paragraph goes with it. */
+  #rethinking = false;
+  /** A question to them was said: another one is not. */
+  #askedOne = false;
+  /** A typed whole reply ran past the words it holds: the rest of its prose goes. */
+  #overLong = false;
   /** The unit before was left out as said before, or as nobody's: one that leans on it goes too. */
   #leanedOn = false;
   /** Business words whose meaning a first-time founder has (null: nobody needs them told). */
@@ -673,10 +701,14 @@ export class SentenceGate {
     this.#leadStems = stemsOf(
       path === null ? '' : leadText(path, options.spoken === true ? 'voice' : 'text'),
     );
+    // One drawing a reply: where the program's opening drew one (the position card), the writer's is said as a list.
+    this.#drawn = path !== null && leadText(path, 'text').includes('```mermaid');
     if (this.#whole !== null && options.leadSaid === true)
       this.#saidHere.push(
         ...saidSentences(leadText(this.#whole, options.spoken === true ? 'voice' : 'text')),
       );
+    if ((options.shownBefore ?? '').trim() !== '')
+      this.#saidHere.push(...saidSentences(options.shownBefore ?? ''));
     this.#founderStems = stemsOf(this.#lead === '' ? '' : (options.founderText ?? ''));
     this.#terms =
       path?.firstTime === true
@@ -987,7 +1019,7 @@ export class SentenceGate {
         return { ...this.#nothing(), units };
       }
     }
-    const stable = this.#stable();
+    let stable = this.#stable();
     let checked = false;
     for (;;) {
       const stepAt = this.#nextLineAt();
@@ -998,6 +1030,16 @@ export class SentenceGate {
           this.#cursor = this.#raw.length;
         }
         break;
+      }
+      // A fenced block is read whole, once it has closed: a drawing of the subset is shown as it is, any other as its words.
+      if (this.#path !== null) {
+        const fenced = this.#fenceAt(units);
+        if (fenced === 'wait') break;
+        if (fenced === 'shown') continue;
+        if (fenced === 'rewritten') {
+          stable = this.#stable();
+          continue;
+        }
       }
       let end = findUnitEnd(this.#raw, this.#cursor, this.#maxUnitChars);
       if (stepAt !== null && (end === null || end > stepAt)) end = stepAt;
@@ -1148,10 +1190,15 @@ export class SentenceGate {
         if (styled.text !== rawUnit) this.#rewritten = true;
         rawUnit = styled.text;
       }
+      const announced = this.#announcement;
+      const asked = this.#heldQuestion;
       const held = this.#holdToContract(rawUnit, end, stable);
       if (held === 'wait') break;
       if (held === 'out') {
-        this.#quoteLost(rawUnit, end, units);
+        // A question kept to be asked after the help is moved, not lost: a list or table it sat in stays whole.
+        const moved = this.#announcement !== announced || this.#heldQuestion !== asked;
+        if (!(moved && this.#quoteQueue !== null && this.#queueKind !== 'quote'))
+          this.#quoteLost(rawUnit, end, units);
         this.#cursor = end;
         continue;
       }
@@ -1288,6 +1335,17 @@ export class SentenceGate {
           continue;
         }
       }
+      // A line of something else ends a held list or table before it is read: whether it goes is no part of the block.
+      if (
+        this.#quoteQueue !== null &&
+        this.#queueKind !== 'quote' &&
+        /^\s*\n/u.test(rawUnit) &&
+        this.#kindOf(rawUnit, end) !== this.#queueKind
+      ) {
+        const left = this.#paragraphLeft;
+        this.#settleQuote(units);
+        if (this.#paragraphLeft && !left && !/^[ \t]*\n\s*\n/u.test(rawUnit)) rawUnit = `\n${rawUnit}`;
+      }
       // What follows what the server said first starts a paragraph of its own.
       if (this.#leadShown && this.#nothingModel() && !/^\s*\n/.test(rawUnit))
         rawUnit = `${this.#options.spoken === true ? ' ' : '\n\n'}${rawUnit.trimStart()}`;
@@ -1306,15 +1364,10 @@ export class SentenceGate {
       if (this.#leaks([this.#shown.slice(-CUMULATIVE_WINDOW_CHARS) + unit.text])) {
         return this.#block('cross_venture', units);
       }
-      this.#accept(
-        unit,
-        units,
-        this.#path !== null && this.#quotedAt(rawUnit),
-        !inQuote(this.#raw.slice(0, end)),
-      );
+      this.#accept(unit, units, this.#kindOf(rawUnit, end), !inQuote(this.#raw.slice(0, end)), rawUnit);
     }
-    // A quote that never closed is shown as it stands, or not at all when part of it went.
-    if (this.#ended && this.#quoteQueue !== null) this.#settleQuote(units, true);
+    // A quote that never closed is shown as it stands, or not at all when part of it went; a list or a table ends here.
+    if (this.#ended && this.#quoteQueue !== null) this.#settleQuote(units, this.#queueKind === 'quote');
     if (this.#ended || this.#full || this.spokenFull) {
       this.#finish(units);
       if (this.blocked !== null) return this.#block(this.blocked, units);
@@ -1452,6 +1505,17 @@ export class SentenceGate {
    */
   #holdToContract(rawUnit: string, end: number, stable: string): { readonly unit: string } | 'out' | 'wait' {
     if (this.#whole !== null) return this.#holdWhole(rawUnit, this.#whole);
+    if (/^[ \t]*\n\s*\n/u.test(rawUnit)) this.#rethinking = false;
+    if (
+      !isProtectedLine(rawUnit, this.#keepReferrals) &&
+      (this.#rethinking || THINKS_ALOUD.test(rawUnit.trim()))
+    ) {
+      this.#rethinking = true;
+      this.#leaveOut('contract', rawUnit);
+      // "That leaves $408" of a working that went leans on nothing.
+      this.#leanedOn = true;
+      return 'out';
+    }
     let unit = this.#contract === null ? rawUnit : contractUnit(rawUnit);
     const channel = this.#options.spoken === true ? 'voice' : 'text';
     if (unit === '') {
@@ -1492,16 +1556,18 @@ export class SentenceGate {
     }
     if (this.#contract !== null && !isProtectedLine(unit, this.#keepReferrals)) {
       const guidance = this.#contract;
+      // A row of a table sets their own facts side by side: that is what it is for, never a restatement of them.
+      const row = TABLE_ROW.test(unit);
       // Said above in this reply (or, asked for again in other words, in the same ones); a blank, a label of ours.
       if (
-        saysAgain(unit, this.#saidHere) ||
+        saysAgain(unit, this.#saidSoFar()) ||
         (guidance.restate !== undefined &&
           saysAgain(unit, this.#saidBefore, this.#leadShown ? RESTATED_AGAIN : this.#sayAgainShare)) ||
         ((guidance.more ?? []).length > 0 && this.#ofMore(unit, guidance)) ||
         (guidance.rejected === true && this.#ofRejected(unit)) ||
         saysNothing(unit, guidance) ||
-        echoesThem(unit, this.#options.founderText ?? '') ||
-        danglingLine(unit, this.#releasedText, guidance)
+        (!row && echoesThem(unit, this.#options.founderText ?? '')) ||
+        danglingLine(unit, this.#readSoFar(), guidance)
       ) {
         this.#leaveOut('contract', rawUnit);
         this.#leanedOn = true;
@@ -1520,12 +1586,12 @@ export class SentenceGate {
         (repeatsLead(unit, this.#leadStems) ||
           saysLeadAgain(unit, this.#lead) ||
           deniesChange(unit, this.#lead) ||
-          this.#onlyRestates(unit) ||
+          (!row && this.#onlyRestates(unit)) ||
           onlyVerdict(unit) ||
           saidInLead(unit, this.#lead) ||
           announcesLead(unit, this.#lead) ||
           refusesUnderLead(unit, this.#leadStems) ||
-          readsAgain(unit, guidance, this.#leadStems, this.#founderStems))
+          (!row && readsAgain(unit, guidance, this.#leadStems, this.#founderStems)))
       ) {
         // "This is under what lofts charge" of a sentence that went leans on nothing.
         this.#leanedOn = true;
@@ -1534,7 +1600,7 @@ export class SentenceGate {
       }
       if (!isServerText(unit, guidance, channel)) {
         const read = methodUnit(unit, {
-          before: this.#releasedText,
+          before: this.#readSoFar(),
           ...(this.#options.founderText === undefined ? {} : { founderText: this.#options.founderText }),
         });
         if (read.findings.length > 0) {
@@ -1552,8 +1618,8 @@ export class SentenceGate {
       // Who decides, said a second time in one reply; or decided by the reply itself.
       if (
         rulesOnIt(unit, guidance) ||
-        meansNothing(unit, this.#releasedText) ||
-        repeatsReferral(unit, this.#releasedText, guidance)
+        meansNothing(unit, this.#readSoFar()) ||
+        repeatsReferral(unit, this.#readSoFar(), guidance)
       ) {
         this.#leaveOut('contract', rawUnit);
         return 'out';
@@ -1631,13 +1697,18 @@ export class SentenceGate {
       if (
         channel === 'text' &&
         !/\?["'”’)\]*_]*\s*$/u.test(unit) &&
-        overTyped(unit, this.#modelWords, this.#modelText, guidance)
+        overTyped(
+          unit,
+          this.#modelWords + words(this.#heldBlock()),
+          this.#modelText + this.#heldBlock(),
+          guidance,
+        )
       ) {
         this.#leaveOut('contract', rawUnit);
         this.#leanedOn = true;
         return 'out';
       }
-      const told = bringWho(unit, guidance, this.#releasedText.slice(-300));
+      const told = bringWho(unit, guidance, this.#readSoFar().slice(-300));
       if (told !== unit) {
         this.#contractEdits += 1;
         this.#rewritten = true;
@@ -1668,7 +1739,7 @@ export class SentenceGate {
     if (this.#support !== null && this.#question === null) {
       const out = supportUnit(unit, this.#support, {
         protect: carriesContract(unit, this.#contract),
-        before: this.#shown.slice(-400),
+        before: this.#shownSoFar().slice(-400),
         sum: this.#contract?.asksSum === true,
       });
       if (out.text === '') {
@@ -1691,7 +1762,7 @@ export class SentenceGate {
     ) {
       const out = ownFactsUnit(unit, this.#contract, {
         known: this.#figures ?? '',
-        before: this.#releasedText.slice(-400),
+        before: this.#readSoFar().slice(-400),
       });
       if (out.findings.length > 0) {
         this.#supportEdits += 1;
@@ -1703,6 +1774,21 @@ export class SentenceGate {
         return 'out';
       }
       unit = out.text;
+    }
+    // A row of a table states no claim the support check reads, only figures: one nothing grounds takes the row (and its table).
+    if (
+      this.#contract !== null &&
+      TABLE_ROW.test(unit) &&
+      ungroundedFigures(unit, {
+        known: `${this.#figures ?? ''}\n${this.#contract.said ?? ''}`,
+        shownText: this.#readSoFar(),
+        founder: this.#options.founderText ?? '',
+      }).length > 0
+    ) {
+      this.#supportEdits += 1;
+      this.#rewritten = true;
+      this.#keepDropped('support', rawUnit);
+      return 'out';
     }
     if (this.#terms !== null) {
       const told = withMeanings(unit, this.#terms, channel === 'voice');
@@ -1919,6 +2005,11 @@ export class SentenceGate {
     const leaned = this.#leanedOn;
     this.#leanedOn = false;
     const protectedLine = isProtectedLine(rawUnit, this.#keepReferrals);
+    if (/^[ \t]*\n\s*\n/u.test(rawUnit)) this.#rethinking = false;
+    if (!protectedLine && (this.#rethinking || THINKS_ALOUD.test(rawUnit.trim()))) {
+      this.#rethinking = true;
+      return out('thinking');
+    }
     // Words to send or say: nothing of them is cut but what is false (their facts) or unsafe, and then they are written again.
     if (this.#quotedAt(rawUnit)) {
       const read = wholeUnit(rawUnit, guidance, {
@@ -1936,7 +2027,7 @@ export class SentenceGate {
         ? { text: rawUnit }
         : ownFactsUnit(rawUnit, guidance, {
             known: this.#figures ?? '',
-            before: this.#releasedText.slice(-400),
+            before: this.#readSoFar().slice(-400),
           });
       if (held.text === '') {
         this.#quoteBroken = true;
@@ -1946,10 +2037,41 @@ export class SentenceGate {
     }
     // What goes on from a sentence that was false goes with it.
     const dangles =
-      this.#nothingModel() && this.#lead === '' && this.#cuts.length > 0 && POINTS_BACK.test(rawUnit.trim());
+      (this.#nothingModel() &&
+        this.#lead === '' &&
+        this.#cuts.length > 0 &&
+        POINTS_BACK.test(rawUnit.trim())) ||
+      // "That $408 is what you kept" of a working said aloud and cut: its figure stood on nothing shown.
+      (this.#cuts.at(-1)?.why === 'thinking' && POINTS_BACK.test(rawUnit.trim()) && /\d/u.test(rawUnit));
     if (!protectedLine && ((leaned && leansBack(rawUnit)) || dangles)) return out('leans');
+    // One question to them at most: the first stands, any after it goes (words in quotes, a list or a table keep theirs).
+    const asks =
+      !protectedLine &&
+      asksThem(rawUnit) &&
+      this.#kindOf(rawUnit, this.#cursor) === null &&
+      (this.#quoteQueue === null || this.#queueKind === 'quote');
+    if (asks && this.#askedOne) return out('question', false);
+    // A typed answer holds WHOLE_TYPED_WORDS of the writer's words (a table by its cells, a drawing by its labels): past
+    // them the rest of its prose goes, a sentence at a time; a block already begun stays whole, and the last question stays.
+    if (
+      channel === 'text' &&
+      !protectedLine &&
+      guidance.reading?.words !== true &&
+      guidance.restate === undefined &&
+      guidance.draft !== true &&
+      !/\?["'”’)\]*_]*\s*$/u.test(rawUnit) &&
+      (this.#quoteQueue === null ||
+        this.#queueKind === 'quote' ||
+        this.#kindOf(rawUnit, this.#cursor) === null) &&
+      (this.#overLong ||
+        this.#answerWords + words(this.#heldBlock().replace(/\|/gu, ' ')) + words(rawUnit) >
+          WHOLE_TYPED_WORDS)
+    ) {
+      this.#overLong = true;
+      return out('long', false);
+    }
     const read = wholeUnit(rawUnit, guidance, {
-      said: this.#saidHere,
+      said: this.#saidSoFar(),
       before: this.#raw.slice(0, this.#cursor),
       today: this.#options.today,
     });
@@ -1958,7 +2080,7 @@ export class SentenceGate {
     let unit = read.cut === null ? read.text : rawUnit;
     if (this.#support !== null) {
       const held = supportUnit(unit, this.#support, {
-        before: this.#shown.slice(-400),
+        before: this.#shownSoFar().slice(-400),
         sum: guidance.asksSum === true,
       });
       this.#stats.citationsRemoved += held.keysDropped;
@@ -1968,7 +2090,7 @@ export class SentenceGate {
     if (!protectedLine) {
       const held = ownFactsUnit(unit, guidance, {
         known: this.#figures ?? '',
-        before: this.#releasedText.slice(-400),
+        before: this.#readSoFar().slice(-400),
       });
       if (held.text === '') return out('own_facts');
       unit = held.text;
@@ -1978,7 +2100,7 @@ export class SentenceGate {
       !protectedLine &&
       ungroundedFigures(unit, {
         known: `${this.#figures ?? ''}\n${guidance.said ?? ''}`,
-        shownText: this.#releasedText,
+        shownText: this.#readSoFar(),
         founder: this.#options.founderText ?? '',
       }).length > 0
     )
@@ -1988,6 +2110,7 @@ export class SentenceGate {
       this.#rewritten = true;
       this.#supportEdits += 1;
     }
+    if (asks) this.#askedOne = true;
     return { unit };
   }
 
@@ -1998,15 +2121,110 @@ export class SentenceGate {
 
   /** A unit of words in quotes went: the rest of them goes with it. */
   #quoteLost(rawUnit: string, end: number, units: GateUnit[]): void {
-    if (this.#path === null || (this.#quoteQueue === null && !this.#quotedAt(rawUnit))) return;
+    if (this.#path === null) return;
+    const kind = this.#kindOf(rawUnit, this.#cursor);
+    if (this.#quoteQueue !== null && this.#queueKind !== 'quote') {
+      // A unit of another block, on a line of its own, ends the list or table held so far.
+      if (kind !== this.#queueKind && /^\s*\n/u.test(rawUnit)) this.#settleQuote(units);
+      else {
+        this.#quoteCut = true;
+        return;
+      }
+    }
+    if (this.#quoteQueue === null && kind === null) return;
+    if (this.#quoteQueue === null && kind !== null) this.#queueKind = kind;
     this.#quoteQueue ??= [];
     this.#quoteCut = true;
-    if (!inQuote(this.#raw.slice(0, end))) this.#settleQuote(units);
+    if (this.#queueKind === 'quote' && !inQuote(this.#raw.slice(0, end))) this.#settleQuote(units);
+  }
+
+  /** What block a unit opens or belongs to: words in quotes, a table row, a list item; null: none. */
+  #kindOf(rawUnit: string, at: number): 'quote' | 'list' | 'table' | null {
+    if (this.#path === null) return null;
+    if (!this.#selfQuoted && (inQuote(this.#raw.slice(0, Math.max(0, at))) || OPENS_QUOTE.test(rawUnit)))
+      return 'quote';
+    if (this.#options.spoken === true) return null;
+    const last = rawUnit.slice(rawUnit.lastIndexOf('\n') + 1);
+    if (/^\s*\|/u.test(rawUnit.trimStart()) || /^\s*\|/u.test(last)) return 'table';
+    if (isListUnit(rawUnit.trimStart()) || isListUnit(last)) return 'list';
+    return null;
+  }
+
+  /**
+   * A fenced block at the cursor, once it has closed ('wait' until then): a drawing of the subset (one a reply, never on a
+   * call) is shown whole as it is; another, or one whose labels hold a figure nobody gave, goes, its labels said as a
+   * numbered list in its place; any other fence is its words. Null: no fence here.
+   */
+  #fenceAt(units: GateUnit[]): 'wait' | 'shown' | 'rewritten' | null {
+    const rest = this.#raw.slice(this.#cursor);
+    const open = /^(\s*)```[ \t]*([\w-]*)[ \t]*\n/u.exec(rest);
+    if (open === null) return null;
+    const close = /\n[ \t]*```[ \t]*(?=\n|$)/u.exec(rest.slice(open[0].length - 1));
+    if (close === null && !this.#ended) return 'wait';
+    const bodyEnd = close === null ? rest.length : open[0].length - 1 + close.index;
+    const blockEnd = close === null ? rest.length : bodyEnd + close[0].length;
+    const body = rest.slice(open[0].length, bodyEnd);
+    const gap = (open[1] ?? '').includes('\n') || this.#shown !== '' ? '\n\n' : '';
+    const replace = (text: string): 'rewritten' => {
+      this.#raw = `${this.#raw.slice(0, this.#cursor)}${gap}${text}${this.#raw.slice(this.#cursor + blockEnd)}`;
+      this.#rewritten = true;
+      return 'rewritten';
+    };
+    if ((open[2] ?? '').toLowerCase() !== 'mermaid') return replace(body.trim());
+    const read = readMermaid(body);
+    const words = read.labels.join('. ');
+    const guidance = this.#path;
+    const grounded =
+      guidance === null ||
+      ungroundedFigures(words, {
+        known: `${this.#figures ?? ''}\n${guidance.said ?? ''}`,
+        shownText: this.#releasedText,
+        founder: this.#options.founderText ?? '',
+      }).length === 0;
+    if (!grounded) {
+      this.#keepDropped('contract', body, 'mermaid_figure');
+      if (asksFigure(guidance)) this.#figureCut = true;
+      return replace('');
+    }
+    if (!read.ok || this.#drawn || this.#options.spoken === true || this.#leaks([words]))
+      return replace(labelsAsList(read.labels));
+    if (this.#quoteQueue !== null) this.#settleQuote(units, this.#queueKind === 'quote');
+    this.#drawn = true;
+    this.#count({ text: `${gap}\`\`\`mermaid\n${body.trim()}\n\`\`\``, spoken: '' }, units);
+    this.#cursor += blockEnd;
+    return 'shown';
   }
 
   /** A unit of the writer's that stands: shown, or held with the words in quotes it belongs to until they close. */
-  #accept(unit: GateUnit, units: GateUnit[], quoted: boolean, closes: boolean): void {
-    if (quoted || this.#quoteQueue !== null) {
+  #accept(
+    unit: GateUnit,
+    units: GateUnit[],
+    kind: 'quote' | 'list' | 'table' | null,
+    closes: boolean,
+    rawUnit: string,
+  ): void {
+    // A list or a table is held until a line of something else begins: then it is shown whole, or not at all.
+    if (this.#quoteQueue !== null && this.#queueKind !== 'quote') {
+      if (kind !== this.#queueKind && /^\s*\n/u.test(rawUnit)) {
+        const left = this.#paragraphLeft;
+        this.#settleQuote(units);
+        // The line that ended a block that went starts the paragraph after it; the one after that goes on from it.
+        if (this.#paragraphLeft && !left && /^\s*\n/u.test(unit.text)) {
+          this.#paragraphLeft = false;
+          if (!/^[ \t]*\n\s*\n/u.test(unit.text)) unit = { ...unit, text: `\n${unit.text}` };
+        }
+      } else {
+        this.#quoteQueue.push(unit);
+        return;
+      }
+    }
+    if (kind === 'list' || kind === 'table') {
+      this.#queueKind = kind;
+      this.#quoteQueue = [unit];
+      return;
+    }
+    if (kind === 'quote' || this.#quoteQueue !== null) {
+      if (this.#quoteQueue === null) this.#queueKind = 'quote';
       (this.#quoteQueue ??= []).push(unit);
       // A quotation mark that never closes is no quote: what was held is shown as it stands.
       if (closes || this.#quoteQueue.length >= MOST_QUOTED_UNITS) this.#settleQuote(units, !closes);
@@ -2026,8 +2244,30 @@ export class SentenceGate {
       return;
     }
     this.#rewritten = true;
-    for (const unit of held) this.#keepDropped('contract', unit.text, 'quote');
-    if (this.#whole !== null) this.#quoteBroken = true;
+    for (const unit of held) this.#keepDropped('contract', unit.text, this.#queueKind);
+    if (this.#whole !== null && this.#queueKind === 'quote') this.#quoteBroken = true;
+    if (this.#queueKind !== 'quote') this.#paragraphLeft = true;
+  }
+
+  /** What was released, with the list or table held so far: what follows reads it as the stored reply does. */
+  #readSoFar(): string {
+    return this.#releasedText + this.#heldBlock();
+  }
+
+  #shownSoFar(): string {
+    return this.#shown + this.#heldBlock();
+  }
+
+  #saidSoFar(): readonly SaidSentence[] {
+    const held = this.#heldBlock();
+    return held === '' ? this.#saidHere : [...this.#saidHere, ...saidSentences(held)];
+  }
+
+  /** A list or table held whole so far: the reply's length counts it already, as the stored reply does. */
+  #heldBlock(): string {
+    return this.#quoteQueue === null || this.#queueKind === 'quote'
+      ? ''
+      : this.#quoteQueue.map((u) => u.text).join('');
   }
 
   #count(unit: GateUnit, units: GateUnit[]): void {
@@ -2040,8 +2280,12 @@ export class SentenceGate {
       this.#modelText += unit.text;
       this.#modelWords += words(unit.text);
       this.#saidHere.push(...saidSentences(unit.text));
+      // A drawing counts by its labels, a table by its cells.
+      const said = /^\s*```mermaid/u.test(unit.text)
+        ? mermaidWords(unit.text.replace(/^\s*```mermaid\n|\n```\s*$/gu, ''))
+        : unit.text.replace(/\|/gu, ' ');
       if (!/\?["'”’)\]*_]*\s*$/u.test(unit.text))
-        this.#answerWords += words(unit.text.replace(/\[E\d+[^\]]*\]/g, ''));
+        this.#answerWords += words(said.replace(/\[E\d+[^\]]*\]/g, ''));
     }
   }
 
@@ -2172,7 +2416,12 @@ export class SentenceGate {
   }
 
   /** Shows a checked unit, or withholds it from the preview (still said on a call). */
-  #show(unit: GateUnit, units: GateUnit[]): void {
+  #show(shown: GateUnit, units: GateUnit[]): void {
+    // What was left of a sentence that went ("Hey Maya. ") never trails the line before a paragraph; a line break of two
+    // spaces stays.
+    const unit = /^[ \t]+\n[ \t]*\n/u.test(shown.text)
+      ? { ...shown, text: shown.text.replace(/^[ \t]+/u, '') }
+      : shown;
     if (!this.#withholding && this.#formsRemovedMarkdown(unit.text)) this.#withholding = true;
     if (this.#withholding) {
       this.#stats.withheld += 1;

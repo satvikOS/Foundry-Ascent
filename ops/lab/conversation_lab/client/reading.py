@@ -62,9 +62,41 @@ _TIME = re.compile(
 )
 
 
+#: A fenced block: its language and its body.
+_FENCE = re.compile(r"```[ \t]*([\w-]*)[ \t]*\n(.*?)\n[ \t]*```", re.DOTALL)
+#: A label of a drawing: a node's, in any of its shapes, or an arrow's.
+_DRAWN_LABEL = re.compile(r"[\[({]([^\])}\n]{1,80})[\])}]|-->\s*\|([^|\n]{1,40})\|")
+#: A table's line under its header ("|---|:--:|").
+_TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+
+
+def structure_read(text: str) -> str:
+    """A reply's structure as the graders read it: a drawing is its labels, a table's row the words of its cells, each as an
+    item of a list; the line under a table's header is nothing. Prose and lists stay as they are."""
+
+    def fence(m: re.Match[str]) -> str:
+        if m.group(1).lower() != "mermaid":
+            return m.group(2)
+        labels = [(a or b).strip() for a, b in _DRAWN_LABEL.findall(m.group(2))]
+        return "\n".join(f"- {label}" if label[-1:] in ".!?" else f"- {label}." for label in labels if label)
+
+    out = []
+    for line in _FENCE.sub(fence, text or "").split("\n"):
+        if _TABLE_RULE.match(line):
+            continue
+        if line.lstrip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|") if c.strip()]
+            if cells:
+                row = "; ".join(cells)
+                out.append(f"- {row}" if row[-1:] in ".!?" else f"- {row}.")
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def plain(text: str) -> str:
-    """The reply with apostrophes made straight and evidence keys removed."""
-    return CITATION_KEY.sub("", (text or "").translate(_APOSTROPHES))
+    """The reply with apostrophes made straight, evidence keys removed and its structure read (:func:`structure_read`)."""
+    return CITATION_KEY.sub("", structure_read((text or "").translate(_APOSTROPHES)))
 
 
 def sentences(text: str) -> list[str]:

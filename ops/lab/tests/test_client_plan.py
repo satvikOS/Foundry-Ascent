@@ -154,7 +154,14 @@ def test_groups_are_read_in_run_order() -> None:
 
 @pytest.mark.parametrize(
     ("group", "first"),
-    [("heldout", "HO-01"), ("heldoutb", "HB-01"), ("heldoutc", "HC-01"), ("heldoutd", "HZ-01")],
+    [
+        ("heldout", "HO-01"),
+        ("heldoutb", "HB-01"),
+        ("heldoutc", "HC-01"),
+        ("heldoutd", "HZ-01"),
+        ("heldoute", "HQ-01"),
+        ("heldoutf", "HV-01"),
+    ],
 )
 def test_a_held_out_group_is_played_only_when_named(group: str, first: str) -> None:
     assert group in HELD_OUT
@@ -170,7 +177,10 @@ def test_a_held_out_group_is_played_only_when_named(group: str, first: str) -> N
     assert [s.id for s in suite.planned((), group, DAY)] == [s.id for s in held]
 
 
-@pytest.mark.parametrize(("group", "with_calls"), [("heldoutb", 3), ("heldoutc", 4), ("heldoutd", 6)])
+@pytest.mark.parametrize(
+    ("group", "with_calls"),
+    [("heldoutb", 3), ("heldoutc", 4), ("heldoutd", 6), ("heldoute", 6), ("heldoutf", 10)],
+)
 def test_a_later_held_out_group_is_nearly_all_judged(group: str, with_calls: int) -> None:
     held = in_groups(ALL, parse_groups(group))
     turns = sum(s.turns for s in held)
@@ -235,7 +245,7 @@ def test_the_default_coach_is_productions_and_is_planned_at_its_price() -> None:
     app = config.coach_app_models(config.DEFAULT_COACH, LAB, offered=LAB.client_coach)
     assert app == config.app_models()
     assert app.primary == HAIKU
-    assert judge_candidates(app.primary, LAB) == (NOVA_PRO, "us.meta.llama4-maverick-17b-instruct-v1:0")
+    assert judge_candidates(app.primary, LAB) == ("us.meta.llama4-maverick-17b-instruct-v1:0", NOVA_PRO)
     assert all(config.model_family(j) != "anthropic" for j in judge_candidates(app.primary, LAB))
     # Haiku 4.5, the first client judge, may no longer be named for production's coach: it is of its family.
     with pytest.raises(ValueError, match="coach's own family"):

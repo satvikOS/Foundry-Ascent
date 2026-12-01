@@ -173,23 +173,29 @@ describe('how to do the step just given', () => {
 });
 
 describe('where they stand', () => {
-  it('"get me organized" is said by a mentor: the stage, what is missing in short names, the start', () => {
+  it('"get me organized" is answered by where they stand, as code draws it, and what they fill in', () => {
     const { prompt } = turnOf('Can you help me get organized?');
-    expect(prompt.lead?.text).toBe(
-      [
-        'You are on stage 1 of 7 with New venture, pinning down the idea. Still missing: the idea on one page, the user and the payer by name, and the thing most likely to sink it. Start with this: write the five lines in plain words.',
-        '',
-        'Here it is to fill in, and the [brackets] are yours:',
-        '',
-        '1. Who: [type of person] (seen / guess)',
-        '2. Problem: [what goes wrong, how often] (seen / guess)',
-        '3. Today: [what they do now and what it costs them] (seen / guess)',
-        '4. Idea: [what I would do, in one sentence] (seen / guess)',
-        '5. Why me: [what I know or can reach] (seen / guess)',
-        'Check first: line [number], with [name], on [day]',
-      ].join('\n'),
+    const text = prompt.lead?.text ?? '';
+    expect(text).toMatch(
+      /^\| Stage \| Proven \| Still open \|\n\|---\|---\|---\|\n\| 1 of 7: Pin down the idea \| nothing yet \| /,
     );
+    expect(text).toMatch(
+      /\n```mermaid\nflowchart LR\n {2}S1\(You are here: Pin down the idea\)\n {2}S2\[Talk to customers\]/,
+    );
+    expect(text).toContain('Here it is to fill in, and the [brackets] are yours:');
+    expect(text).not.toContain('Start with this');
+    expect(prompt.lead?.voice).toMatch(/^You are on stage 1 of 7, pin down the idea\. /);
     expect(prompt.lead?.voice.split(' ').length).toBeLessThanOrEqual(45);
+    expect(prompt.diagnose?.blocking).toMatch(/: nothing shown yet$/);
+  });
+
+  it('what they want that comes too early is named for the writer, against where they stand', () => {
+    expect(turnOf('Get me organised. I want to build the app first').prompt.diagnose?.premature).toMatch(
+      /^building before anyone has paid for it/,
+    );
+    expect(turnOf('Get me organised. Should I find investors?').prompt.diagnose?.premature).toMatch(
+      /^raising money before a customer pays/,
+    );
   });
 
   it('is not said again a moment later: only where to start, with how', () => {
@@ -224,7 +230,7 @@ describe('where they stand', () => {
     const said = turnOf("I've never ever done this before, can you help me get organized?");
     expect(said.prompt.firstTimeNow).toBe(true);
     expect(said.prompt.lead?.text).toMatch(
-      /^Never having done this is fine: we take it one part at a time\. You are on/,
+      /^Never having done this is fine: we take it one part at a time\.\n\n\| Stage \|/,
     );
     const later = turnOf('Can you help me get organized?', {}, ["I've never done this before"]);
     expect([later.prompt.firstTime, later.prompt.firstTimeNow]).toEqual([true, undefined]);

@@ -274,6 +274,15 @@ describe('the fitted step', () => {
   const step = (line: string, g = guidance(), founderText = SAID) =>
     checkStep(line, g, { founderText, known: SAID });
 
+  it('keeps a blank of a figure as theirs to fill, in brackets', () => {
+    expect(
+      step('NEXT: Ask the 2 who waited: "Would a sure slot at $X be worth it?" | DONE: both answered').fitted,
+    ).toEqual({
+      title: 'Ask the 2 who waited: "Would a sure slot at [price] be worth it?"',
+      doneWhen: 'Both answered',
+    });
+  });
+
   it('is read in its form, however it is marked up', () => {
     expect(splitNext('One. NEXT: Ask two | DONE: both').body).toBe('One. ');
     expect(readNext('**NEXT:** Ask the 2 who waited | **DONE:** when both answered.')).toEqual({

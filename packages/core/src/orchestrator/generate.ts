@@ -931,6 +931,8 @@ export async function generateStreamed(a: StreamArgs): Promise<Generation> {
           : {}),
         callerContinues: true,
         leadSaid: true,
+        // What was shown before the cut stays: the second draft says none of it again.
+        shownBefore: voice ? said.spoken : said.shown,
         repairs: true,
       });
       const whole =

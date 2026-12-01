@@ -346,6 +346,49 @@ decides, and each row is a test.
   kept as the venture's notes and not listed as what the venture has.
 - **Who decides** is said once in a conversation, and again only where the new ask is that decision (`toldEnough`).
 
+## Structured replies
+
+A typed reply may be laid out (`STRUCTURE_RULE`, `prompts/guidance.ts`; the system prompt's "How you talk"): a short numbered list
+for steps or parts, a Markdown table to compare options, counts or stages, bold for a label, and at most one ```mermaid block of the
+flowchart subset when a sequence or a decision is clearer drawn. Structure takes the place of words: a table counts by its cells, a
+drawing by its labels. A call stays plain spoken prose.
+
+The gate holds each block whole (`sentence-gate.ts`): a list and a table until a line of something else begins, words in quotes
+until they close, a fenced block until its closing fence. Each item or row is checked as before; one that goes takes the whole block
+with it, never leaving a hole (and a dropped block that held an asked figure brings the rewrite). Text before a block streams as
+before. A drawing must be of the subset the web draws, read by the web's own parser (`@foundry/contracts/flowchart`, through `validators/mermaid.ts`: `flowchart TD` or `LR`, ids of letters, digits and `_`, labels in
+`[ ]`, `( )` or `{ }` with no quotation mark, bracket, pipe, HTML or link, arrows `-->` and `-->|label|`): one is shown as it is,
+another (or a second one, or any on a call) is said as a numbered list of its labels, and one whose labels hold a figure nobody gave
+goes. The lab's graders read a table by its cells and a drawing by its labels (`ops/lab` `reading.structure_read`).
+
+## Length, questions and second drafts
+
+A typed reply is asked for in at most 120 words, one list or one table (not both), their words counted. The gate holds a
+whole reply of the writer's to 140 of its words (`WHOLE_TYPED_WORDS`): past them the rest of its prose goes a sentence at a time,
+while a block already begun stays whole and the last question stays. One question is put to them at most: the first stands
+and any after it goes (a label like "The weak spot?" and words in quotes for them to say are none). The writer thinking aloud
+("Wait, let me recalculate…") is never said, nor the rest of that paragraph. A second draft after a cut (the repair) is
+checked against what was shown already and says none of it again. A blank figure in the writer's step ("$X") is theirs to fill,
+as `[price]`. Asked yes or no of their own figures, the writer answers first and gets code's sums to use; code's sum opens
+the reply only when the figure itself is asked. What an hour pays is worked over hours when the times were given in minutes
+(`understand/sums.ts` `inHours`).
+
+## Where am I
+
+"Where am I, what should I do?" (an overview the rules read, or a reading of a next ask) opens with code's position card
+(`position.ts`): a table of the stage (n of all, its name), what is proven with their evidence and what is still open, then a
+drawing of the stages with the current one marked; on a call, one sentence of the same. The writer then says what they need, not
+what they want to hear (`PromptGuidance.diagnose`): what blocks them now (the open criterion with the thinnest evidence), what they
+want to do that comes too early and why (building, raising or spending on growth before anyone pays, by their words and their
+stage), the one step (the server's line), and what not to do yet. No praise, no agreeing with a plan their record goes against, the
+uncomfortable fact first. The stage recital it replaces was read as no answer to what they asked.
+
+## How the mentors coach
+
+The writer's notes say how the program's mentors coach, in our own words (`MENTOR_WAYS`): who uses it apart from who pays; the one
+number that drives the money; what people pay over what they say; a small test before time or money; their own money and a paying
+customer before investors; the company's form and taxes for a lawyer and an accountant; the people around the problem met early.
+
 ## Without a reading
 
 The same to the byte, but for what is never right: a verdict and nothing else ("Good price.") goes; a claim of growth their record

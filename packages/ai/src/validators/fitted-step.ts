@@ -141,6 +141,13 @@ const COMMON_CAPS = new Set([
   'Zoom',
   'LinkedIn',
 ]);
+const blanked = (text: string): string =>
+  text
+    .replace(/\$\s?[XYZN]\b/gu, '[price]')
+    .replace(
+      /\b[XYZN] (dollars|percent|customers|people|users|buyers)\b/gu,
+      (_m, what: string) => `[how many ${what}]`,
+    );
 const words = (text: string): number[] => [...numbersIn(text), ...spelledNumbersIn(text)];
 
 /** Whether the writer's step line may be the turn's step; else why not. */
@@ -156,8 +163,9 @@ export function checkStep(
   if (read === null) return no('form');
   if (read === 'same') return fit.open === null ? no('form') : { fitted: 'same', reason: null };
   const founder = context.founderText.toLowerCase();
-  const title = ended(read.title.replace(ENDS_ON_DAY, ''));
-  const doneWhen = ended(read.doneWhen.replace(ENDS_ON_DAY, ''));
+  // A blank of a figure ("$X", "X dollars") is theirs to fill, in brackets as every blank of theirs is.
+  const title = ended(blanked(read.title.replace(ENDS_ON_DAY, '')));
+  const doneWhen = ended(blanked(read.doneWhen.replace(ENDS_ON_DAY, '')));
   const plainTitle = title.replace(QUOTED, ' ');
   if (wordsIn(title) < 3 || NO_ACT.test(title)) return no('verb');
   if (wordsIn(title) > MOST_WORDS || wordsIn(doneWhen) > MOST_WORDS) return no('long');

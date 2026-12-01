@@ -15,6 +15,7 @@ import {
   saidAmounts,
   type Figure,
   type FigureMark,
+  placedIn,
   type Period,
 } from './figures.js';
 import { lossLabel, phraseOf, withPeriod } from './labels.js';
@@ -502,7 +503,10 @@ function sumOf(raw: RawSum, c: SumContext): Summed {
   );
   const told = inOnePeriod(shown, raw.unit, inputOfName, text);
   const { period } = told;
-  let { expr } = told;
+  let expr = inHours(told.expr, raw, c.askText, text, (n) =>
+    n.t === 'num' ? n.v : inputOfName(n.name).value,
+  );
+  if (expr !== told.expr) mends.push('minutes');
   const nodes = nodesOf(expr);
   // Numbers written into it: theirs, or a plain constant where a constant may stand (what it is of is then open).
   const literals = new Map<Expr, Literal>();
@@ -607,6 +611,48 @@ function sumOf(raw: RawSum, c: SumContext): Summed {
     },
     mends,
   };
+}
+
+/** What an hour pays, asked of money ("my hourly take", "per hour"). */
+const AN_HOUR = /\b(?:an|per|each|a|the|one) (?:hour|hr)\b|\bhourly\b|\/\s?(?:hour|hr)\b/iu;
+const MINUTES_AFTER = /^\s?(?:mins?|minutes?)\b/iu;
+const HOURS_AFTER = /^\s?(?:hrs?|hours?)\b/iu;
+
+/**
+ * Money over minutes, when what is asked is what an hour pays: the minutes made hours ("$60 ÷ (50 + 25)" is $0.80 a
+ * minute, never an hour). It is minutes when one of the times added below the line is written with minutes, or their words
+ * count time in minutes and none of those numbers in hours.
+ */
+function inHours(
+  e: Expr,
+  raw: RawSum,
+  asked: string,
+  text: string,
+  valueOf: (leaf: Expr & { t: 'num' | 'name' }) => number,
+): Expr {
+  if (raw.unit !== '$' || !AN_HOUR.test(`${raw.label} ${asked}`)) return e;
+  if (e.t !== 'bin' || e.op !== '/') return e;
+  if (nodesOf(e).some((n) => n.t === 'num' && n.v === 60)) return e;
+  const times: (Expr & { t: 'num' | 'name' })[] = [];
+  const addsTimes = (x: Expr): boolean => {
+    if (x.t === 'num' || x.t === 'name') {
+      times.push(x);
+      return true;
+    }
+    return x.t === 'bin' && (x.op === '+' || x.op === '-') && addsTimes(x.a) && addsTimes(x.b);
+  };
+  if (!addsTimes(e.b)) return e;
+  const placed = placedIn(text);
+  const after = (v: number, words: RegExp): boolean =>
+    placed.some((p) => Math.abs(p.figure.value - v) < 1e-9 && words.test(p.after));
+  const values = times.map(valueOf);
+  if (values.some((v) => !Number.isFinite(v) || v <= 0 || after(v, HOURS_AFTER))) return e;
+  const minutes =
+    values.some((v) => after(v, MINUTES_AFTER)) ||
+    (/\bmin(?:ute)?s?\b/iu.test(text) &&
+      !/\b\d+(?:\.\d+)?\s?(?:hrs?|hours?)\b/iu.test(text) &&
+      values.every((v) => v > 4));
+  return minutes ? { ...e, b: { t: 'bin', op: '/', a: e.b, b: num(60) } } : e;
 }
 
 /** The expression with everything of one period, and the period its result is of. */

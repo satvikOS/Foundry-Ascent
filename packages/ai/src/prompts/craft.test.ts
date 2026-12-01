@@ -102,7 +102,10 @@ describe('the reply contract in the system prompt (founder path, 2026-11-24)', (
   });
 
   it('says how it looks in text and how it sounds on a call', () => {
-    expect(talk).toContain('Short paragraphs; a list only for a draft, template or parts of the answer.');
+    expect(talk).toContain(
+      'At most 120 words, short paragraphs; one numbered list for steps or one table to compare',
+    );
+    expect(talk).toContain('```mermaid flowchart TD or LR when a sequence is clearer drawn');
     expect(talk).not.toContain('Last line');
     const call = flat(replyContractRules('voice').join('\n'));
     expect(call).toContain('On a call: the answer and one reason, in at most 45 words, as people speak.');
@@ -329,7 +332,7 @@ describe('conversation craft in the system prompt', () => {
     // 2026-11-24.1: the founder path. The stable prompt is rewritten as a compact guide-first policy (the reply contract,
     // 4,800 to about 3,100 tokens with the doctrine); the incidents each earlier rule came from are held by the
     // validators and the turn's <conversation_state>. The history of the wording is in git.
-    expect(POLICY_VERSION).toBe('fa-coach-policy/2026-11-30.1');
+    expect(POLICY_VERSION).toBe('fa-coach-policy/2026-12-01.1');
   });
 });
 

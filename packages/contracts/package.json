@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./viewer": "./src/viewer.ts",
-    "./recording-files": "./src/recording-files.ts"
+    "./recording-files": "./src/recording-files.ts",
+    "./flowchart": "./src/flowchart.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
