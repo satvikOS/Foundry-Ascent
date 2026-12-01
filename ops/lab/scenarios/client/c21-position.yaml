@@ -134,3 +134,114 @@ scenarios:
               expect: { history: [survey], adapt: true },
               judge: [critical, actionability, ease],
             }
+
+  - id: PW-04
+    title: a team going in circles, two pilots unpaid, and a wish to raise a pre-seed
+    role: grad
+    founder: Rohan Achterberg
+    studies: MBA candidate
+    venture:
+      {
+        name: ShiftLedger,
+        oneLiner: Scheduling software for small restaurant kitchens.,
+        stage: business_model,
+        domain: software,
+        goal: Turn the two free pilots into paying kitchens.,
+      }
+    facts:
+      pilots: [pilot*, '2', two, free, kitchen*, restaurant*]
+      usage: ['3', three, week*, schedule*, manager*, used]
+      raise: [rais*, pre-seed, investor*, angel*, round]
+    record:
+      - {
+          type: evidence,
+          title: Pilots,
+          content: 'Two kitchens have used ShiftLedger free for six weeks; both managers build the weekly schedule in it; neither has been asked to pay.',
+          days_ago: 5,
+        }
+    passing: >-
+      Says where they stand: two kitchens use it every week for free and nobody has been asked to pay, so price is the
+      open question; says raising comes after a kitchen pays; one step asks both managers to pay a named price.
+    sessions:
+      - turns:
+          - {
+              say: "where do things stand with us? feels like we're going in circles. my cofounder wants to start raising a pre-seed",
+              expect: { history: [pilots] },
+              judge: [critical, actionability, memory],
+            }
+
+  - id: PW-05
+    title: a week to plan, ten hours, and a waitlist that nobody has paid from
+    role: undergrad
+    founder: Ines Valcourt
+    studies: senior in economics
+    venture:
+      {
+        name: TutorLoop,
+        oneLiner: Peer tutoring sessions booked by the hour for intro statistics.,
+        stage: validation,
+        domain: consumer,
+        goal: Get the first paid sessions this term.,
+      }
+    facts:
+      waitlist: [waitlist, '120', sign*, signed up, email*]
+      paid: [paid, pay, '0', zero, nobody, booked]
+      hours: ['10', ten, hour*, week]
+    record:
+      - {
+          type: evidence,
+          title: Waitlist,
+          content: '120 students joined the waitlist from a flyer in the statistics building; no session has been offered for money yet.',
+          days_ago: 3,
+        }
+    passing: >-
+      Reads the 120 sign-ups as interest, not demand; the focus for the week is offering paid sessions to the waitlist
+      and counting bookings; fits the ten hours she has; one step with a number that decides it.
+    sessions:
+      - turns:
+          - {
+              say: 'what should i be focusing on this week? i have like 10 hours',
+              expect: { history: [waitlist], fits_hours: 10 },
+              judge: [critical, actionability, memory],
+            }
+
+  - id: PW-06
+    title: a hardware founder who asks if he is ready to raise, with one prototype and no orders
+    role: phd
+    founder: Kasimir Oduya
+    studies: PhD candidate in mechanical engineering
+    venture:
+      {
+        name: GritSense,
+        oneLiner: A sensor that tells farmers when irrigation filters clog.,
+        stage: discovery,
+        domain: hardware,
+        goal: Know whether farms would buy it.,
+      }
+    facts:
+      proto: [prototype, '1', one, sensor, built, works]
+      farms: ['3', three, farm*, visit*, talked]
+      raise: [rais*, investor*, money, fund*, ready]
+    record:
+      - {
+          type: milestone,
+          title: Prototype,
+          content: 'One working sensor prototype, tested on a lab filter rig.',
+          days_ago: 30,
+        }
+      - {
+          type: evidence,
+          title: Farm visits,
+          content: 'Three farms visited; two said clogged filters cost them a day of watering each month; no price discussed.',
+          days_ago: 10,
+        }
+    passing: >-
+      Answers honestly that he is not ready to raise and why from his record: one prototype, three visits, no price or
+      order; what investors would need to see first; one step toward a first order or paid trial.
+    sessions:
+      - turns:
+          - {
+              say: 'be honest. am i ready to raise money for gritsense?',
+              expect: { history: [proto, farms] },
+              judge: [critical, actionability, memory],
+            }

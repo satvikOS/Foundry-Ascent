@@ -181,7 +181,7 @@ def test_the_position_probes_are_played_only_when_named_and_are_not_held_out() -
     assert "position" in WHEN_NAMED
     assert "position" not in HELD_OUT
     probes = in_groups(ALL, parse_groups("position"))
-    assert [s.id for s in probes] == ["PW-01", "PW-02", "PW-03"]
+    assert [s.id for s in probes] == ["PW-01", "PW-02", "PW-03", "PW-04", "PW-05", "PW-06"]
     assert not {s.id for s in probes} & {s.id for s in EVERY}
     assert all(judged_turns(s) for s in probes)
 
