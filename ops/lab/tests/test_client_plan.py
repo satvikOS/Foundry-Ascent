@@ -38,6 +38,8 @@ HAIKU_5_5 = "us.anthropic.claude-haiku-5-5"
 LUNA = "us.openai.gpt-6-luna"
 #: Production's coach (ADR-0025) and the SUMS model of its reading.
 MISTRAL = "mistral.mistral-large-3-675b-instruct"
+#: Production's coach since ADR-0026, judged by the client suite's first judge of another family: Nova Pro.
+NOVA_PRO = "us.amazon.nova-pro-v1:0"
 OSS = "openai.gpt-oss-120b-1:0"
 ALL = list(load(DAY).scenarios)
 #: What an unnamed run plays: the held-out groups are beside it.
@@ -188,7 +190,7 @@ def test_the_coach_a_b_offers_haiku_5_5_and_luna_to_the_lab_alone() -> None:
     # The live suite does not offer it, and production is none of it.
     with pytest.raises(ValueError, match="coach_model must be"):
         config.coach_app_models(HAIKU_5_5, LAB)
-    assert config.app_models().primary == MISTRAL
+    assert config.app_models().primary == HAIKU
     assert "haiku-5" not in config.PRODUCTION_CONFIG.read_text(encoding="utf-8").replace("haiku-5-5 ", "")
     # Never below its list price, and planned at no less than Nova's.
     assert LAB.prices["anthropic.claude-haiku-5-5"].input >= 0.11
@@ -210,11 +212,10 @@ def test_the_open_weight_candidates_are_offered_to_the_lab_alone_and_judged_by_a
         assert judge_candidates(coach, LAB)[0] == HAIKU
         # The whole set or some of its groups: what does not fit is refused before any call.
         assert plan(in_groups(EVERY, ("numbers", "news")), coach=coach).total_usd <= PLAN_LIMIT_USD / 2
-    # Production names one of them (ADR-0025): Mistral Large 3 coaches, and its sums are Nova 2 Lite's again (gpt-oss-120b
-    # was late); the others are the lab's alone.
+    # Production names none of them since ADR-0026 (Claude Haiku 4.5 coaches, Nova 2 Lite sums): all are the lab's alone.
     production = config.app_models()
     assert (production.primary, production.understand and production.understand.sums_model_id) == (
-        MISTRAL,
+        HAIKU,
         None,
     )
     text = config.PRODUCTION_CONFIG.read_text(encoding="utf-8")
@@ -223,25 +224,30 @@ def test_the_open_weight_candidates_are_offered_to_the_lab_alone_and_judged_by_a
         "openai.gpt-oss-20b-1:0",
         "qwen.qwen3-next-80b-a3b",
         "deepseek.v3.2",
+        MISTRAL,
     ):
         assert coach not in text
 
 
 def test_the_default_coach_is_productions_and_is_planned_at_its_price() -> None:
-    """coach_model=default runs the lab's API process on production's coach, Mistral Large 3, judged first by Claude
-    Haiku 4.5 (another family), and the plan prices Mistral's tokens."""
+    """coach_model=default runs the lab's API process on production's coach, Claude Haiku 4.5 (ADR-0026), judged by
+    the first client judge of another family, Nova Pro (never Claude), and the plan prices Haiku's tokens."""
     app = config.coach_app_models(config.DEFAULT_COACH, LAB, offered=LAB.client_coach)
     assert app == config.app_models()
-    assert app.primary == MISTRAL
-    assert judge_candidates(app.primary, LAB)[0] == HAIKU
-    assert all(config.model_family(j) != "mistral" for j in judge_candidates(app.primary, LAB))
-    # The plan follows Mistral's price: doubling it moves the estimate, doubling Nova's (the baseline) does not lower it.
-    dear = {**LAB.prices, "mistral.mistral-large-3-675b-instruct": config.Price(1.0, 3.0)}
+    assert app.primary == HAIKU
+    assert judge_candidates(app.primary, LAB) == (NOVA_PRO, "us.meta.llama4-maverick-17b-instruct-v1:0")
+    assert all(config.model_family(j) != "anthropic" for j in judge_candidates(app.primary, LAB))
+    # Haiku 4.5, the first client judge, may no longer be named for production's coach: it is of its family.
+    with pytest.raises(ValueError, match="coach's own family"):
+        judge_candidates(app.primary, LAB, HAIKU)
+    # The plan follows Haiku's price (the us. rate, 10% above list): raising it moves the estimate.
+    dear = {**LAB.prices, "anthropic.claude-haiku-4-5-20251001-v1:0": config.Price(2.2, 11.0)}
     assert (
         estimate(EVERY, prices=dear, coach=app.primary, judge=None, simulator=None).app_usd
         > estimate(EVERY, prices=LAB.prices, coach=app.primary, judge=None, simulator=None).app_usd
     )
-    assert plan(coach=MISTRAL).app_usd >= plan(coach=NOVA).app_usd
+    assert LAB.prices["anthropic.claude-haiku-4-5-20251001-v1:0"] == config.Price(1.1, 5.5)
+    assert plan(coach=HAIKU, judge=NOVA_PRO).app_usd > plan(coach=MISTRAL).app_usd > plan(coach=NOVA).app_usd
     # A named judge of the coach's own family is refused, and an A/B coach of the judge's family is judged by another.
     with pytest.raises(ValueError, match="coach's own family"):
         judge_candidates(HAIKU_5_5, LAB, HAIKU)

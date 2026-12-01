@@ -26,7 +26,9 @@ const LUNA_MODELS: PlatformConfig['models'] = {
   luna: { modelId: 'openai.gpt-6-luna', enabled: true },
 };
 
-/** Production's coach (ADR-0025) and the understand call's SUMS model: bare ids, served in us-east-1 with no profile. */
+/** Production's coach (ADR-0026): Claude Haiku 4.5 through its US profile. */
+const HAIKU = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
+/** Bare ids served in us-east-1 with no profile (ADR-0025's coach, a SUMS candidate): the lab's now, not the app's. */
 const MISTRAL = 'mistral.mistral-large-3-675b-instruct';
 const OSS = 'openai.gpt-oss-120b-1:0';
 
@@ -105,7 +107,7 @@ describe('model selection', () => {
   it('grants a model reached only through a checked US profile in that profile’s destination regions alone, and one served in region with no profile in that region alone', () => {
     const production = effectiveModels(loadConfig().models);
     expect(production).toEqual({
-      primary: MISTRAL,
+      primary: HAIKU,
       fallback: 'us.amazon.nova-2-lite-v1:0',
       embeddings: 'amazon.titan-embed-text-v2:0',
       background: {
@@ -117,15 +119,29 @@ describe('model selection', () => {
     });
     expect(reasoningAccess(production)).toEqual({
       // Nova is also reached through its global profile (the background's fallback): the widest grant wins, so Nova
-      // is granted in every region and no Claude model is granted to the app at all.
+      // is granted in every region.
       foundationModels: ['amazon.nova-2-lite-v1:0'],
       globalFoundationModels: ['amazon.nova-2-lite-v1:0'],
-      // Mistral Large 3 has no inference profile (its model card): served in the platform region, granted there alone,
-      // and no `us.` retry profile is granted for it (none exists).
-      regionalFoundationModels: [{ modelId: MISTRAL, regions: ['us-east-1'] }],
-      inferenceProfiles: ['us.amazon.nova-2-lite-v1:0', 'global.amazon.nova-2-lite-v1:0'],
+      // Claude Haiku 4.5, the coach, is reached only through its US profile (destinations checked): granted where it
+      // routes from us-east-1, nowhere else.
+      regionalFoundationModels: [
+        {
+          modelId: 'anthropic.claude-haiku-4-5-20251001-v1:0',
+          regions: ['us-east-1', 'us-east-2', 'us-west-2'],
+        },
+      ],
+      inferenceProfiles: [HAIKU, 'us.amazon.nova-2-lite-v1:0', 'global.amazon.nova-2-lite-v1:0'],
     });
-    expect(JSON.stringify(reasoningAccess(production))).not.toContain('anthropic');
+    // Haiku 4.5 is the only Claude model granted; no bare (in-region) model is left in production's grant.
+    const access = reasoningAccess(production);
+    expect(
+      [
+        ...access.foundationModels,
+        ...access.regionalFoundationModels.map((m) => m.modelId),
+        ...access.inferenceProfiles,
+      ].filter((id) => id.includes('anthropic')),
+    ).toEqual(['anthropic.claude-haiku-4-5-20251001-v1:0', HAIKU]);
+    expect(JSON.stringify(access)).not.toMatch(/mistral|gpt-oss/);
     expect(servedInRegionOnly(MISTRAL, 'us-east-1')).toBe(true);
     expect(servedInRegionOnly(OSS, 'us-east-1')).toBe(true);
     // Not checked for another region, nor for a model with a profile: the wider grant (every region, its `us.` profile).
@@ -146,10 +162,10 @@ describe('model selection', () => {
   it('never lets Luna move the background route', () => {
     const models = loadConfig().models;
     const luna = effectiveModels({ ...models, luna: { modelId: 'openai.gpt-6-luna', enabled: true } });
-    // Luna becomes primary and the configured primary (the coach, Mistral Large 3) goes behind it.
+    // Luna becomes primary and the configured primary (the coach, Claude Haiku 4.5) goes behind it.
     expect(luna).toMatchObject({
       primary: 'openai.gpt-6-luna',
-      fallback: MISTRAL,
+      fallback: HAIKU,
       background: models.background,
     });
     expect(usesMantle(luna)).toBe(true);
@@ -157,15 +173,15 @@ describe('model selection', () => {
 });
 
 /**
- * The switch ADR-0024 prepares, still one line after ADR-0025: production.json with `models.primary` changed (the
- * coach, Mistral Large 3, gives way to Luna; Nova 2 Lite's US profile stays behind it).
+ * The switch ADR-0024 prepares, still one line after ADR-0026: production.json with `models.primary` changed (the
+ * coach, Claude Haiku 4.5, gives way to Luna; Nova 2 Lite's US profile stays behind it).
  */
 const LUNA_COACH: PlatformConfig['models'] = { ...loadConfig().models, primary: 'us.openai.gpt-6-luna' };
 
 describe('GPT-6 Luna as the coach (ADR-0024: prepared, off)', () => {
-  it('is off: production coaches on Mistral Large 3, and calls no OpenAI model', () => {
+  it('is off: production coaches on Claude Haiku 4.5, and calls no OpenAI model', () => {
     const models = effectiveModels(loadConfig().models);
-    expect(models.primary).toBe(MISTRAL);
+    expect(models.primary).toBe(HAIKU);
     const access = reasoningAccess(models);
     expect(JSON.stringify(access)).not.toContain('luna');
     expect(
@@ -179,7 +195,7 @@ describe('GPT-6 Luna as the coach (ADR-0024: prepared, off)', () => {
     expect(usesMantle(models)).toBe(false);
   });
 
-  it('is one line: the profile becomes primary, Nova stays behind it, Mistral leaves the grant, Mantle stays out', () => {
+  it('is one line: the profile becomes primary, Nova stays behind it, Haiku leaves the grant, Mantle stays out', () => {
     const models = effectiveModels(LUNA_COACH);
     expect(models).toEqual({
       ...effectiveModels(loadConfig().models),
@@ -199,7 +215,7 @@ describe('GPT-6 Luna as the coach (ADR-0024: prepared, off)', () => {
         'global.amazon.nova-2-lite-v1:0',
       ],
     });
-    expect(JSON.stringify(reasoningAccess(models))).not.toContain('mistral');
+    expect(JSON.stringify(reasoningAccess(models))).not.toMatch(/anthropic|mistral/);
     expect(usesOpenAiProfile(['us.openai.gpt-6-luna'])).toBe(true);
     expect(usesOpenAiProfile(['openai.gpt-6-luna', 'us.amazon.nova-2-lite-v1:0'])).toBe(false);
   });
@@ -444,8 +460,11 @@ describe('Bedrock permissions in production (config/production.json)', () => {
     `arn:aws:bedrock:us-east-1:${account}:inference-profile/global.amazon.nova-2-lite-v1:0`,
     'arn:aws:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0',
     'arn:aws:bedrock:::foundation-model/amazon.nova-2-lite-v1:0',
-    // The coach: in region, no profile (its model card), so no `us.` profile ARN.
-    `arn:aws:bedrock:us-east-1::foundation-model/${MISTRAL}`,
+    // The coach, Claude Haiku 4.5: its US profile, and its model where that profile routes from us-east-1.
+    `arn:aws:bedrock:us-east-1:${account}:inference-profile/${HAIKU}`,
+    'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0',
+    'arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0',
+    'arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0',
     'arn:aws:bedrock:*::foundation-model/amazon.titan-embed-text-v2:0',
   ];
   it.each([
@@ -453,7 +472,7 @@ describe('Bedrock permissions in production (config/production.json)', () => {
     ['FoundryAscent-Api', both],
     ['FoundryAscent-Worker', both],
   ] as const)(
-    '%s may invoke (incl. streaming) Mistral Large 3 in the platform region, both Nova profiles, the Nova model in every region and region-less, Titan, and no Claude or OpenAI model',
+    '%s may invoke (incl. streaming) Claude Haiku 4.5 through its US profile where it routes, both Nova profiles, the Nova model in every region and region-less, Titan, and no other Claude, Mistral or OpenAI model',
     (name, expected) => {
       const runtime = functionPolicyStatements(templates.app, name).find(
         (s) => s.Sid === 'BedrockRuntimeModels',
@@ -461,7 +480,12 @@ describe('Bedrock permissions in production (config/production.json)', () => {
       expect(runtime?.Action).toEqual(['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream']);
       const resources = ((runtime?.Resource as unknown[] | undefined) ?? []).map(render);
       expect(resources.sort()).toEqual([...expected].sort());
-      expect(resources.join(' ')).not.toMatch(/anthropic|luna|gpt-oss|project\/default/);
+      expect(
+        resources.filter(
+          (arn) => arn.includes('anthropic') && !arn.includes('claude-haiku-4-5-20251001-v1:0'),
+        ),
+      ).toEqual([]);
+      expect(resources.join(' ')).not.toMatch(/mistral|luna|gpt-oss|project\/default/);
       // Luna stays gated (models.luna.enabled=false): no Mantle permission at all.
       expect(
         functionPolicyStatements(templates.app, name).some((s) => s.Sid === 'BedrockMantleInference'),

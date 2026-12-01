@@ -11,10 +11,10 @@ from conversation_lab import config
 
 def test_app_models_follow_the_production_config_while_luna_is_disabled() -> None:
     models = config.app_models()
-    # The coach is Mistral Large 3 with Nova 2 Lite's US profile behind it; every turn is read first by Nova 2 Lite,
-    # its sums too (gpt-oss-120b was late in production); the background purposes run on Nova (ADR-0025).
+    # The coach is Claude Haiku 4.5 (its US profile) with Nova 2 Lite's US profile behind it (ADR-0026); every turn is
+    # read first by Nova 2 Lite, its sums too (gpt-oss-120b was late in production); the background purposes run on Nova.
     assert models == config.AppModels(
-        primary="mistral.mistral-large-3-675b-instruct",
+        primary="us.anthropic.claude-haiku-4-5-20251001-v1:0",
         fallback="us.amazon.nova-2-lite-v1:0",
         embeddings="amazon.titan-embed-text-v2:0",
         background=config.BackgroundModels(
@@ -29,7 +29,7 @@ def test_app_models_follow_the_production_config_while_luna_is_disabled() -> Non
     )
     # The lab's API process gets the same route (packages/ai router.ts reads these variables), the reading included.
     assert models.env() == {
-        "MODEL_PRIMARY_ID": "mistral.mistral-large-3-675b-instruct",
+        "MODEL_PRIMARY_ID": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
         "MODEL_FALLBACK_ID": "us.amazon.nova-2-lite-v1:0",
         "MODEL_EMBEDDINGS_ID": "amazon.titan-embed-text-v2:0",
         "MODEL_BACKGROUND_PRIMARY_ID": "us.amazon.nova-2-lite-v1:0",
@@ -39,7 +39,7 @@ def test_app_models_follow_the_production_config_while_luna_is_disabled() -> Non
         "MODEL_UNDERSTAND_ID": "us.amazon.nova-2-lite-v1:0",
     }
     assert models.for_purpose("turn") == (
-        "mistral.mistral-large-3-675b-instruct",
+        "us.anthropic.claude-haiku-4-5-20251001-v1:0",
         "us.amazon.nova-2-lite-v1:0",
     )
     assert models.for_purpose("distill") == models.for_purpose("turn")
@@ -60,8 +60,8 @@ def test_app_models_put_luna_first_once_enabled(tmp_path: Path) -> None:
     path.write_text(json.dumps(raw), encoding="utf-8")
     models = config.app_models(path)
     assert models.primary == "openai.gpt-6-luna"
-    # The configured primary (the coach, Mistral Large 3) goes behind Luna.
-    assert models.fallback == "mistral.mistral-large-3-675b-instruct"
+    # The configured primary (the coach, Claude Haiku 4.5) goes behind Luna.
+    assert models.fallback == "us.anthropic.claude-haiku-4-5-20251001-v1:0"
     assert models.background == config.app_models().background
 
 

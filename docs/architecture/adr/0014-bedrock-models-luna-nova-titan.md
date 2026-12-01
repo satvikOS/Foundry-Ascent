@@ -10,7 +10,9 @@
   2026-11-26 by [ADR-0025](0025-coach-on-mistral.md), which supersedes ADR-0024 for the coach: the primary is Mistral
   Large 3 (`mistral.mistral-large-3-675b-instruct`, its bare id, served in us-east-1 with no inference profile) with
   Nova 2 Lite (`us.`) as fallback, and every turn is read first by Nova 2 Lite with its sums on gpt-oss-120b; the
-  background purposes and Titan embeddings are unchanged)
+  background purposes and Titan embeddings are unchanged; amended 2026-11-30 by [ADR-0026](0026-coach-on-haiku.md),
+  which supersedes ADR-0025 for the coach: the primary is Claude Haiku 4.5 (`us.` profile) with Nova 2 Lite (`us.`) as
+  fallback; the reading, the background purposes and Titan embeddings stay on Nova 2 Lite and Titan)
 - **Date:** 2026-10-05
 - **Deciders:** Platform owner
 - **Blueprint basis:** 03 §8 "Data minimization" and "Vendor", §14 "Model memorization / retention",

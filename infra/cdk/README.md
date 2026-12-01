@@ -87,15 +87,14 @@ Region `us-east-1`, account taken from the deploying credentials. Every IAM role
   - Bedrock access follows the effective models (see [Models](#models)): `bedrock:InvokeModel` and
     `bedrock:InvokeModelWithResponseStream` (Converse and ConverseStream authorize through these) on the
     inference profiles in `us-east-1` (`…:inference-profile/us.amazon.nova-2-lite-v1:0` and
-    `…/global.amazon.nova-2-lite-v1:0`; no Claude model since ADR-0024; a model reached only
+    `…/global.amazon.nova-2-lite-v1:0`, and the coach's, `…/us.anthropic.claude-haiku-4-5-20251001-v1:0`, ADR-0026; a model reached only
     through a geography profile whose destinations were checked is granted only where that profile routes:
     `arn:aws:bedrock:{us-east-1,us-east-2,us-west-2}::foundation-model/…`, from its Bedrock model card:
-    `src/lib/models.ts` `GEO_DESTINATIONS`), the Nova foundation model in every region
+    `src/lib/models.ts` `GEO_DESTINATIONS`: Claude Haiku 4.5, the only Claude model granted), the Nova foundation model in every region
     (`arn:aws:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0`, since its global profile routes anywhere), its
-    region-less ARN for the global profile (`arn:aws:bedrock:::foundation-model/amazon.nova-2-lite-v1:0`), the coach
-    Mistral Large 3 in `us-east-1` alone (`arn:aws:bedrock:us-east-1::foundation-model/mistral.mistral-large-3-675b-instruct`,
-    ADR-0025: its model card offers no inference profile, so none is granted: `src/lib/models.ts` `IN_REGION_ONLY`)
-    and Titan (a SUMS model of its own, `models.understand.sumsModelId`, would go to the API alone; production names
+    region-less ARN for the global profile (`arn:aws:bedrock:::foundation-model/amazon.nova-2-lite-v1:0`) and Titan
+    (a bare model served in region with no profile, as Mistral Large 3 was under ADR-0025, would be granted in `us-east-1`
+    alone and no profile: `src/lib/models.ts` `IN_REGION_ONLY`) (a SUMS model of its own, `models.understand.sumsModelId`, would go to the API alone; production names
     none); `bedrock-mantle:CreateInference` on `*` only while GPT-6 Luna is enabled.
 - `Custom::FoundryMigrations` with properties `{ version: appVersion, migrationsChecksum }`, so it runs on
   every deploy. **The API, worker and site deployments depend on it**: new code goes live only after its migrations applied,
@@ -201,13 +200,14 @@ Set a number once the account quota allows (it must leave 10 unreserved).
 
 `config/production.json` → `models` is mapped to the runtime contract by `src/lib/models.ts`:
 
-| `models.luna.enabled`                             | `MODEL_PRIMARY_ID`                                         | `MODEL_FALLBACK_ID`                              | Mantle permission                |
-| ------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
-| `false` (current: AWS gates Luna for the account) | `models.primary` (`mistral.mistral-large-3-675b-instruct`) | `models.fallback` (`us.amazon.nova-2-lite-v1:0`) | none                             |
-| `true`                                            | `models.luna.modelId` (`openai.gpt-6-luna`)                | `models.primary` (Mistral Large 3)               | `bedrock-mantle:CreateInference` |
+| `models.luna.enabled`                             | `MODEL_PRIMARY_ID`                                               | `MODEL_FALLBACK_ID`                              | Mantle permission                |
+| ------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
+| `false` (current: AWS gates Luna for the account) | `models.primary` (`us.anthropic.claude-haiku-4-5-20251001-v1:0`) | `models.fallback` (`us.amazon.nova-2-lite-v1:0`) | none                             |
+| `true`                                            | `models.luna.modelId` (`openai.gpt-6-luna`)                      | `models.primary` (Claude Haiku 4.5)              | `bedrock-mantle:CreateInference` |
 
-Production's coach is Mistral Large 3 with Nova 2 Lite's US profile behind it (ADR-0025, owner decision 2026-11-26);
-rolling back is one line, `models.primary` back to `us.amazon.nova-2-lite-v1:0`. GPT-6 Luna as the coach through
+Production's coach is Claude Haiku 4.5 through its US profile with Nova 2 Lite's US profile behind it (ADR-0026, owner
+decision 2026-11-30); rolling back is one line, `models.primary` back to `mistral.mistral-large-3-675b-instruct` (ADR-0025)
+or `us.amazon.nova-2-lite-v1:0` (ADR-0024). GPT-6 Luna as the coach through
 Bedrock Converse is not that flag: it is `models.primary` `us.openai.gpt-6-luna`, one line, prepared and off
 (ADR-0024: the account was refused it; `test/models.test.ts` proves its environment and permissions).
 

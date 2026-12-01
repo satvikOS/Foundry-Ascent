@@ -20,11 +20,11 @@ const OPEN_WEIGHT = [
 ];
 
 /**
- * The models production's own configuration names (ADR-0025: Mistral Large 3 coaches, Nova 2 Lite behind it and in the
+ * The models production's own configuration names (ADR-0026: Claude Haiku 4.5 coaches, Nova 2 Lite behind it and in the
  * background and reading each turn, its sums too): the only lab candidates the app may hold.
  */
 const APP_MODELS = [
-  'mistral.mistral-large-3-675b-instruct',
+  'anthropic.claude-haiku-4-5-20251001-v1:0',
   'amazon.nova-2-lite-v1:0',
   'amazon.titan-embed-text-v2:0',
 ];
@@ -97,16 +97,14 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
       'openai.gpt-6-luna',
     ]);
     expect(access.regionalFoundationModels).toEqual([
-      // The app's own in-region model (the coach, Mistral Large 3): in the lab's region alone, once, though the lab
-      // lists it as a candidate too.
-      { modelId: 'mistral.mistral-large-3-675b-instruct', regions: ['us-east-1'] },
-      // Claude Haiku 4.5 (a judge) is reached only through its US profile: granted where it routes.
+      // Claude Haiku 4.5 (the app's coach, and a judge) is reached only through its US profile: granted where it routes,
+      // once.
       {
         modelId: 'anthropic.claude-haiku-4-5-20251001-v1:0',
         regions: ['us-east-1', 'us-east-2', 'us-west-2'],
       },
-      // The other candidates with no profile: served in the lab's region, granted there alone.
-      ...OPEN_WEIGHT.filter((id) => !APP_MODELS.includes(id)).map((modelId) => ({
+      // The candidates with no profile (Mistral Large 3 among them, the lab's alone again): in the lab's region alone.
+      ...OPEN_WEIGHT.map((modelId) => ({
         modelId,
         regions: ['us-east-1'],
       })),
@@ -153,7 +151,9 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
     ].map(foundationModelId);
     const granted = grantedModels(reasoningAccess(app));
     for (const id of candidates.filter((c) => !APP_MODELS.includes(c))) expect(granted).not.toContain(id);
-    expect(granted.join(' ')).not.toMatch(/luna|gpt-oss-20b|cohere|rerank|multimodal|haiku|qwen|deepseek/);
+    expect(granted.join(' ')).not.toMatch(
+      /luna|gpt-oss|cohere|rerank|multimodal|haiku-5|sonnet|qwen|deepseek|mistral/,
+    );
     expect(LAB_MODELS.benchmark.reasoning).toEqual([
       'us.openai.gpt-6-luna',
       'global.openai.gpt-6-luna',
@@ -182,7 +182,7 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
 
   it('grants the A/B coach candidates (live.coach) to the lab only, priced, and never to the app', () => {
     // Nova 2 Lite (the coach from 2026-11-24 to 2026-11-26, ADR-0024), Claude Sonnet 4.6 and GPT-6 Luna; production's
-    // coach is Mistral Large 3 (ADR-0025).
+    // coach is Claude Haiku 4.5 (ADR-0026).
     expect(LAB_MODELS.live.coach).toEqual([
       'us.amazon.nova-2-lite-v1:0',
       'us.anthropic.claude-sonnet-4-6',
@@ -223,17 +223,14 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
       input: 0.1375,
       output: 0.55,
     });
-    // Of the A/B coaches, the app runs exactly those its configuration names (Mistral Large 3 coaches, Nova 2 Lite
-    // behind it, reading and summing each turn), and no other.
+    // Of the A/B coaches, the app runs exactly those its configuration names (Nova 2 Lite, behind the Haiku 4.5 coach,
+    // reading and summing each turn), and no other: Mistral Large 3 is the lab's alone again.
     const app = reasoningModelIds(effectiveModels(loadConfig().models));
-    expect(LAB_MODELS.client.coach.filter((id) => app.includes(id))).toEqual([
-      'us.amazon.nova-2-lite-v1:0',
-      'mistral.mistral-large-3-675b-instruct',
-    ]);
+    expect(LAB_MODELS.client.coach.filter((id) => app.includes(id))).toEqual(['us.amazon.nova-2-lite-v1:0']);
     const granted = grantedModels(reasoningAccess(effectiveModels(loadConfig().models)));
     for (const id of LAB_MODELS.client.coach.map(foundationModelId).filter((c) => !APP_MODELS.includes(c)))
       expect(granted).not.toContain(id);
-    expect(granted.join(' ')).not.toMatch(/haiku-5|luna|gpt-oss|qwen|deepseek/);
+    expect(granted.join(' ')).not.toMatch(/haiku-5|luna|gpt-oss|qwen|deepseek|mistral/);
     const { client: _client, ...without } = raw();
     expect(parseLabModels(without).client).toEqual({ judge: [], coach: [] });
     const { client } = LAB_MODELS;
@@ -296,7 +293,8 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
       LAB_MODELS,
     );
     // The bare (Mantle) id adds nothing: without the lab's own Luna profiles, no Luna model is granted; the configured
-    // primary goes behind Luna and stays granted, in region as before, and no OpenAI model is the app's.
+    // primary (Claude Haiku 4.5) goes behind Luna and stays granted where its US profile routes, and no OpenAI model is
+    // the app's.
     const { benchmark: _benchmark, live: _live, client: _client, understand: _understand, ...own } = raw();
     const appOnly = conversationLabAccess(
       effectiveModels({ ...models, luna: { modelId: 'openai.gpt-6-luna', enabled: true } }),
@@ -305,8 +303,14 @@ describe('conversation lab models (ops/lab/models.json, shared with the lab harn
     expect(JSON.stringify(appOnly)).not.toContain('luna');
     expect(grantedModels(appOnly).filter((id) => id.startsWith('openai.'))).toEqual([]);
     expect(appOnly.regionalFoundationModels).toEqual(
-      expect.arrayContaining([{ modelId: 'mistral.mistral-large-3-675b-instruct', regions: ['us-east-1'] }]),
+      expect.arrayContaining([
+        {
+          modelId: 'anthropic.claude-haiku-4-5-20251001-v1:0',
+          regions: ['us-east-1', 'us-east-2', 'us-west-2'],
+        },
+      ]),
     );
+    expect(JSON.stringify(appOnly)).not.toContain('mistral');
     expect(access.inferenceProfiles).toContain('us.amazon.nova-2-lite-v1:0');
   });
 });

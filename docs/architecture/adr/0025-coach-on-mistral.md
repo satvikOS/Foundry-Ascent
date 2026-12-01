@@ -1,6 +1,8 @@
 # ADR-0025: The coach on Mistral Large 3, every turn read first by Nova 2 Lite
 
-- **Status:** Accepted on 2026-11-26. It supersedes [ADR-0024](0024-coach-on-luna.md) for the coach: the coach is
+- **Status:** Superseded on 2026-11-30 by [ADR-0026](0026-coach-on-haiku.md) for the coach: production's coach is Claude
+  Haiku 4.5 with Nova 2 Lite behind it; the reading on Nova 2 Lite stands. What follows is the record of 2026-11-26.
+  Accepted on 2026-11-26. It supersedes [ADR-0024](0024-coach-on-luna.md) for the coach: the coach is
   Mistral Large 3, not Amazon Nova 2 Lite, which stays behind it. ADR-0024's Luna half stands as it is: prepared, off,
   one line. It amends [ADR-0014](0014-bedrock-models-luna-nova-titan.md).
 - **Date:** 2026-11-26

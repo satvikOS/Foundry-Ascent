@@ -775,8 +775,9 @@ Before the first live run (owner actions, once):
 1. Deploy main after this change: the lab role's Bedrock grant now includes the live simulator and judge
    (`ops/lab/models.json` `live`; `infra/cdk/src/lib/lab-models.ts`).
 2. In the Bedrock console (us-east-1), make sure Claude Haiku 4.5 (Anthropic's first-use form) and Llama 4 Maverick
-   are enabled for the account. Production's coach is Nova 2 Lite (ADR-0024), so the judge on `auto` is of another family: Claude
-   Haiku 4.5 first, then Llama 4 Maverick (the lab role may invoke both). Without Haiku the probe falls to Llama; the
+   are enabled for the account. Production's coach is Claude Haiku 4.5 (ADR-0026), so the judge on `auto` is of another family:
+   Llama 4 Maverick first, then Nova Premier (the lab role may invoke both); an A/B arm (any `coach_model` but `default`) is
+   judged as `ab`, by Llama 4 Maverick. Without Haiku the probe falls to Llama; the
    summary says which judge ran and `judge_independent`.
 
 Offline, no credentials:
@@ -823,12 +824,12 @@ Nova 2 Lite alone (no `global.` fallback behind it), Claude Sonnet 4.6 and GPT-6
 4.5 is not a candidate (the list holds three at most): add it to `live.coach` and the workflow's `coach_model` options
 in place of Nova 2 Lite to run it as an arm.
 
-| `coach_model`                    | Coach (primary = fallback)                                                       | Judge, `judge_model=auto`               | Judge, `judge_model=ab`    |
-| -------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------- | -------------------------- |
-| `default`                        | production's (`us.amazon.nova-2-lite-v1:0`, fallback `global.amazon.nova-…`)     | Claude Haiku 4.5, then Llama 4 Maverick | Llama 4 Maverick, no other |
-| `us.amazon.nova-2-lite-v1:0`     | Nova 2 Lite (us. profile, no fallback; production's coach since 2026-11-24)      | as `ab`                                 | Llama 4 Maverick, no other |
-| `us.anthropic.claude-sonnet-4-6` | Claude Sonnet 4.6 (us. profile)                                                  | as `ab`                                 | Llama 4 Maverick, no other |
-| `us.openai.gpt-6-luna`           | GPT-6 Luna (us. profile, reasoning effort none; never judged by an OpenAI model) | as `ab`                                 | Llama 4 Maverick, no other |
+| `coach_model`                    | Coach (primary = fallback)                                                                        | Judge, `judge_model=auto`           | Judge, `judge_model=ab`    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------- |
+| `default`                        | production's (`us.anthropic.claude-haiku-4-5-…`, fallback `us.amazon.nova-2-lite-v1:0`; ADR-0026) | Llama 4 Maverick, then Nova Premier | Llama 4 Maverick, no other |
+| `us.amazon.nova-2-lite-v1:0`     | Nova 2 Lite (us. profile, no fallback; production's coach from 2026-11-24 to 2026-11-26)          | as `ab`                             | Llama 4 Maverick, no other |
+| `us.anthropic.claude-sonnet-4-6` | Claude Sonnet 4.6 (us. profile)                                                                   | as `ab`                             | Llama 4 Maverick, no other |
+| `us.openai.gpt-6-luna`           | GPT-6 Luna (us. profile, reasoning effort none; never judged by an OpenAI model)                  | as `ab`                             | Llama 4 Maverick, no other |
 
 The choices are `ops/lab/models.json` `live.coach`, which the lab role may invoke (`infra/cdk/src/lib/lab-models.ts`;
 deploy main once after adding a model, and enable it in the Bedrock console). The judge is never of the coach's family.

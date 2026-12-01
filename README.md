@@ -87,12 +87,13 @@ health check never touches the database, so monitoring cannot keep it awake. Eve
 the `FoundryAscent-Boundary` permissions boundary. Details: [system design](docs/architecture/system-design.md)
 and [`infra/cdk/README.md`](infra/cdk/README.md).
 
-**Models.** The coach is Amazon Nova 2 Lite (`us.amazon.nova-2-lite-v1:0`), with the same model through its `global.`
-profile as its fallback: it writes every reply, recap, notebook and next opener, with Bedrock prompt caching on its
-prompt's unchanging prefix, and does the background work (the safety screen, evaluations, ingestion) too. Titan Text
-Embeddings V2 embeds for retrieval
-([ADR-0024](docs/architecture/adr/0024-coach-on-luna.md); Claude Haiku 4.5 was the coach from 2026-11-06 to 2026-11-24,
-[ADR-0022](docs/architecture/adr/0022-coach-on-claude-haiku.md), and stays in the lab as the live judge of a Nova coach).
+**Models.** The coach is Claude Haiku 4.5 (`us.anthropic.claude-haiku-4-5-20251001-v1:0`), with Amazon Nova 2 Lite
+(`us.amazon.nova-2-lite-v1:0`) as its fallback: it writes every reply, recap, notebook and next opener, with Bedrock prompt
+caching on its prompt's unchanging prefix. Nova 2 Lite reads every turn first and does the background work (the safety
+screen, evaluations, ingestion). Titan Text Embeddings V2 embeds for retrieval
+([ADR-0026](docs/architecture/adr/0026-coach-on-haiku.md), owner decision 2026-11-30, for the showcase; before it Nova 2
+Lite from 2026-11-24, [ADR-0024](docs/architecture/adr/0024-coach-on-luna.md), and Mistral Large 3 from 2026-11-26,
+[ADR-0025](docs/architecture/adr/0025-coach-on-mistral.md)).
 GPT-6 Luna is prepared but refused to this account (`AccessDeniedException`, lab run 45515468231), so it is disabled behind `models.luna.enabled = false` in
 [`infra/cdk/config/production.json`](infra/cdk/config/production.json); enabling it later is a reviewed
 config change ([ADR-0014](docs/architecture/adr/0014-bedrock-models-luna-nova-titan.md#enabling-luna-later)).
