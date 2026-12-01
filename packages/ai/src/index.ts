@@ -397,6 +397,7 @@ export {
   withFitted,
   type Fitted,
   type FittedStep,
+  type UnfitReason,
 } from './validators/fitted-step.js';
 export { repairBrief } from './validators/whole-reply.js';
 export {

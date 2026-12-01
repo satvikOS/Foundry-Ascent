@@ -29,6 +29,8 @@ const ABBREVIATIONS = new Set([
 ]);
 /** A Markdown block line: a list item, a heading or a table row. */
 const BLOCK_LINE = /^[ \t]{0,3}(?:[-*+•][ \t]|\d{1,3}[.)][ \t]|#{1,6}[ \t]|\|)/;
+/** How far past an open parenthesis a sentence end is still read as inside it: "(groups? the bookstore?)". */
+const ASIDE_CHARS = 160;
 /** Enough characters after a newline to tell whether the next line starts a block. */
 const BLOCK_LOOKAHEAD = 5;
 function lineStart(text: string, index: number): number {
@@ -51,7 +53,7 @@ function quietFullStop(text: string, from: number, dot: number): boolean {
  * End (exclusive) of the unit that starts at `from` (its leading whitespace included), or null when the
  * text so far does not yet show where it ends. Units end after sentence punctuation followed by
  * whitespace, before a paragraph break, at the end of a list item or heading line, or at a word boundary
- * once they reach `maxChars`. They never end inside a link or image (`[label](target)`, which the Markdown
+ * once they reach `maxChars`. They never end inside a short aside in parentheses on one line, nor inside a link or image (`[label](target)`, which the Markdown
  * check can only judge whole) or on a reference definition line, and never in the middle of a word.
  */
 export function findUnitEnd(text: string, from: number, maxChars: number): number | null {
@@ -63,11 +65,14 @@ export function findUnitEnd(text: string, from: number, maxChars: number): numbe
   let labelOpensLine = false; // the outermost open `[` starts the line (a reference definition may follow)
   let definitionLine = false; // this line is a reference definition (`[id]: target "title"`)
   let lastSafeSpace = -1; // last whitespace outside any link, image or definition
+  let aside = 0; // open parentheses on this line, outside links
+  let asideAt = -1; // where the outermost of them opened
   for (let i = start; i < text.length; i += 1) {
     const ch = text.charAt(i);
     if (ch === '\n') {
       labels = 0;
       target = 0;
+      aside = 0;
       definitionLine = false;
       lineBegin = i + 1;
       if (i + 1 >= text.length) return null;
@@ -94,11 +99,20 @@ export function findUnitEnd(text: string, from: number, maxChars: number): numbe
         definitionLine = true;
       }
     } else if (labels === 0 && !definitionLine) {
+      if (ch === '(') {
+        if (aside === 0) asideAt = i;
+        aside += 1;
+      } else if (ch === ')' && aside > 0) aside -= 1;
       if (SENTENCE_END.has(ch)) {
         let j = i + 1;
-        while (j < text.length && CLOSERS.has(text.charAt(j))) j += 1;
+        let closed = 0;
+        while (j < text.length && CLOSERS.has(text.charAt(j))) {
+          if (text.charAt(j) === ')') closed += 1;
+          j += 1;
+        }
         if (j >= text.length) return null;
-        if (/\s/.test(text.charAt(j)) && !(ch === '.' && quietFullStop(text, start, i))) return j;
+        const inAside = aside > closed && i - asideAt < ASIDE_CHARS;
+        if (!inAside && /\s/.test(text.charAt(j)) && !(ch === '.' && quietFullStop(text, start, i))) return j;
       }
       if (/\s/.test(ch)) lastSafeSpace = i;
     }

@@ -51,7 +51,7 @@ const label = (text: string): string =>
 export function positionCard(
   input: PathTurnInput,
   decision: Decision,
-  known: string | null = null,
+  known: readonly string[] = [],
 ): Position {
   const { state } = decision;
   const stages = input.playbook.stages;
@@ -65,9 +65,9 @@ export function positionCard(
     (c) => c.status !== 'open' && c.evidence !== null && c.evidence.trim() !== '',
   );
   const proven: string[] = shows.map((c) => `${short(c.criterion)}: ${cell(c.evidence ?? '', 8)}`);
-  // A fact of their record that no criterion shows yet is what they have too, and the first of it.
-  if (known !== null && known.trim() !== '' && !proven.some((p) => p.includes(known.slice(0, 20))))
-    proven.unshift(cell(known, 14));
+  // Facts of their record that no criterion shows yet are what they have too, and first.
+  const own = known.filter((k) => k.trim() !== '' && !proven.some((p) => p.includes(k.slice(0, 20))));
+  proven.unshift(...own.map((k) => cell(k, 14)));
   const open = decision.missing.map(short);
   // A row for each thing proven or still open, the stage on the first.
   const rows = Math.min(MOST_ROWS, Math.max(1, proven.length, open.length));

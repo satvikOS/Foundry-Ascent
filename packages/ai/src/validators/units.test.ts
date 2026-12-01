@@ -21,6 +21,31 @@ describe('what a unit leans on', () => {
   });
 });
 
+describe('where a unit ends', () => {
+  it('not at a question inside an aside in parentheses', () => {
+    expect(
+      unitsOf(
+        'Ask what they tried first (groups? the bookstore? classmates?), and what annoyed them. Then count.',
+      ).map((u) => u.text),
+    ).toEqual([
+      'Ask what they tried first (groups? the bookstore? classmates?), and what annoyed them.',
+      'Then count.',
+    ]);
+  });
+
+  it('at a sentence that closes with its parenthesis', () => {
+    expect(unitsOf('They paid (all of them.) Then ask.').map((u) => u.text)).toEqual([
+      'They paid (all of them.)',
+      'Then ask.',
+    ]);
+  });
+
+  it('at a paragraph break, or well past a parenthesis left open', () => {
+    expect(unitsOf('A stray ( here. Then ask.\n\nNext (one.').map((u) => u.text)).toHaveLength(2);
+    expect(unitsOf(`Open (${'word '.repeat(40)}end. Then ask.`).map((u) => u.text)).toHaveLength(2);
+  });
+});
+
 describe('the shape of a reply', () => {
   it('a fence goes and what it held stays', () => {
     expect(withoutFences('Send this:\n\n```text\nHi [name],\nThanks\n```\n\nThen wait.')).toBe(

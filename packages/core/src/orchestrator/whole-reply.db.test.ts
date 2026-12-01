@@ -160,10 +160,12 @@ describe('a whole reply', () => {
     expect(none.shown).toMatch(/\*\*(?:Next|On your path, next is):\*\*/);
   }, 30_000);
 
-  it('whose step is made up has the play’s own', async () => {
+  it('whose step is made up has it asked for again, told why, and never shows the made-up figure', async () => {
     drafts = [GOOD.replace('Ask 5 people', 'Sell 500 boxes at $75 to people')];
     const run = await say(core(), NEWS);
-    expect(run.phase).toMatchObject({ step: 'figure' });
+    expect(gateway.wrote[1]?.messages.at(-1)?.content).toMatch(
+      /Its last line could not be kept: it had a number they did not give\./,
+    );
     expect(run.shown).not.toMatch(/500|\$75/);
     expect(run.shown).toMatch(/\*\*(?:Next|On your path, next is):\*\*/);
   });

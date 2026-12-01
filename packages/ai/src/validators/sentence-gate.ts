@@ -622,6 +622,7 @@ export class SentenceGate {
   #drawn = false;
   /** The reply is shown and its step line never came: the caller asks for it ({@link SentenceGate.settleStep}). */
   #stepDue = false;
+  #stepUnfit: UnfitReason | null = null;
   /** The figure they asked for was cut and code worked out none: the reply is written again, never left with its scraps. */
   #figureCut = false;
   /** Sentences of the writer's own cut, with why. */
@@ -835,6 +836,11 @@ export class SentenceGate {
 
   get stepDue(): boolean {
     return this.#stepDue;
+  }
+
+  /** Why the step line the reply came with could not be kept, when it is asked for again; null: none came. */
+  get stepUnfit(): UnfitReason | null {
+    return this.#stepUnfit;
   }
 
   /** The step line asked for once more ('' : none came): what the reply lacks, then the step, end it. */
@@ -2344,23 +2350,26 @@ export class SentenceGate {
     if (!whole && this.#figureCut && (guidance.calc ?? []).length === 0)
       this.#addWhole(NO_GUESS[channel], units);
     if (!whole) this.#addWhole(composedWhole(guidance, channel, this.#releasedText), units);
-    // A reply that came whole without its step line, or with one too long to keep: it stands, and its step is asked for
-    // once more (else the step they were on stays, whatever they just reported: lab, 2026-12-01).
-    const tooLong =
-      this.#nextRaw !== '' &&
-      checkStep(this.#nextRaw, guidance, {
-        founderText: this.#options.founderText ?? '',
-        known: `${this.#figures ?? ''}\n${guidance.said ?? ''}`,
-      }).reason === 'long';
+    // A reply that came whole without its step line, or with one that cannot be kept (too long, two things at once): it
+    // stands, and its step is asked for once more (else the step they were on stays, whatever they just reported: lab,
+    // 2026-12-01).
+    const unfit =
+      this.#nextRaw === ''
+        ? null
+        : checkStep(this.#nextRaw, guidance, {
+            founderText: this.#options.founderText ?? '',
+            known: `${this.#figures ?? ''}\n${guidance.said ?? ''}`,
+          }).reason;
     if (
       whole &&
-      (this.#nextRaw === '' || tooLong) &&
+      (this.#nextRaw === '' || unfit !== null) &&
       this.#options.asksStep === true &&
       guidance.fit !== undefined &&
       guidance.fit.keeps !== true &&
       this.#blocked === null
     ) {
       this.#stepDue = true;
+      this.#stepUnfit = unfit;
       return;
     }
     this.#finishTail(guidance, units);

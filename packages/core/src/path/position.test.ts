@@ -43,6 +43,26 @@ describe('their position, as code draws it', () => {
       expect(c === 'nothing yet' || c.includes(':') || /interviewed|managers/u.test(c)).toBe(true);
   });
 
+  it('shows their record’s evidence as proven where no criterion holds it, and never a goal', () => {
+    const lab = memory({
+      type: 'evidence',
+      title: 'Lab test',
+      content: 'The coating kept a test panel 9 degrees cooler than bare metal.',
+    });
+    const goal = memory({
+      type: 'milestone',
+      title: 'Goal',
+      content: 'Two warehouses sign paid roof trials.',
+    });
+    const t = readTurnOf(LOST, understood({ kind: 'next' }), {
+      reads: { ...NO_READS, steps: [onStep('pricing')], memory: [lab, goal] },
+    });
+    const card = t.prompt.lead?.text ?? '';
+    expect(card).toContain('9 degrees cooler');
+    expect(card).not.toContain('nothing yet');
+    expect(card).not.toContain('paid roof trials');
+  });
+
   it('opens once in a conversation: asked again, the writer goes on from it', () => {
     const first = readTurnOf(LOST, understood({ kind: 'next' }), ON);
     const again = readTurnOf('ok now what', understood({ kind: 'next' }), {

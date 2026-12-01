@@ -26,6 +26,7 @@ import { worthAsked } from './asked-sums.js';
 import { deniedGrowth } from './denied.js';
 import {
   concreteFact,
+  recordFacts,
   decide,
   readingFor,
   evidencePlayOf,
@@ -416,6 +417,8 @@ function decided(input: PathTurnInput, source: DecideInput): Decision {
   // Too much at once is taken in order; a recall with another ask in it is no recall alone.
   const loose =
     generic ||
+    // News with "what now" as the ask: the writer, given the reading, answers both (lab, 2026-12-01).
+    (fired === 'news' && u.kind === 'next') ||
     (fired !== 'pivot' && needsOrder(u) && u.also.concat(u.kind).includes('feelings')) ||
     // A figure is asked for, and the rule has none.
     (u.kind === 'sum' &&
@@ -891,7 +894,7 @@ function readTurn(input: PathTurnInput, decision: Decision, u: Understanding): R
     WHERE_NOW.test(plain(message)) &&
     // Once in a conversation: shown already, the writer goes on from it.
     !(input.earlierReplies ?? []).some((r) => r.includes(CARD_HEAD))
-      ? positionCard(input, decision)
+      ? positionCard(input, decision, ownRecord(input))
       : null;
   const lead = privacy ?? where ?? (made === null ? null : { text: made.text, voice: made.voice });
   const opened = privacy !== null ? 'privacy' : where !== null ? 'position' : (made?.kind ?? null);
@@ -1920,7 +1923,7 @@ function overviewLead(input: PathTurnInput, decision: Decision, start: Start | n
     };
   }
   // Where they stand, as code says it: the card, then the writer's diagnosis (docs/architecture/founder-path.md, "Where am I").
-  const card = positionCard(input, decision, fact);
+  const card = positionCard(input, decision, ownRecord(input));
   const before = joined(opens, fits);
   return {
     text: `${before === '' ? '' : `${before}\n\n`}${card.text}${plan === '' ? '' : `\n\nIn this order:${plan}`}${block}`,
@@ -3230,3 +3233,7 @@ export function followUpsOf(decision: Decision): string[] {
 }
 
 const SMALLER_FOLLOW_UP = 'That is too much this week. Can you make it smaller?';
+
+/** What their record shows, for the card's Proven column. */
+const ownRecord = (input: PathTurnInput): string[] =>
+  recordFacts(input.reads.memory, input.continuity.founderFirstName ?? '', input.today);

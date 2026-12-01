@@ -22,7 +22,7 @@ scenarios:
       pitch: [pitch*, competition, judges, night]
     record:
       - {
-          type: milestone,
+          type: evidence,
           title: The app,
           content: 'The swap app is built and on the app store; three friends said they love it.',
           days_ago: 12,
@@ -224,7 +224,7 @@ scenarios:
       raise: [rais*, investor*, money, fund*, ready]
     record:
       - {
-          type: milestone,
+          type: evidence,
           title: Prototype,
           content: 'One working sensor prototype, tested on a lab filter rig.',
           days_ago: 30,

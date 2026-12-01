@@ -694,7 +694,38 @@ export function concreteFact(
   founder = '',
   today?: string,
 ): string | null {
-  const ranked = currentOnes(memory).filter(
+  const ranked = toldFacts(memory, founder, today);
+  const figure = ranked.find((m) => m.type !== 'decision' && /\d/.test(toldAs(m, founder)));
+  const told = figure ?? ranked[0];
+  return told === undefined ? null : toldAs(told, founder);
+}
+
+/** Terms of money on the table: what a securities lawyer reads before anything is signed. */
+const TALKS_TERMS =
+  /\b(?:terms?|term sheet|safe|convertible|valuation|cap table|equity|shares|stake|dilut\w*|sign(?:ed|ing)?|offered (?:me|us)|wants? to invest|invest(?:s|ed)? \$?\d)\b/iu;
+
+/** What their record shows, in their words: confirmed, concrete and still true; a goal (a "milestone") or a decision is no proof. */
+export function recordFacts(
+  memory: readonly pathRepo.PathMemory[],
+  founder = '',
+  today?: string,
+  most = 3,
+): string[] {
+  const shown = toldFacts(memory, founder, today).filter((m) => m.type === 'evidence' || m.type === 'fact');
+  // Those with a figure first: a count is what a stage is proven by.
+  const ordered = [
+    ...shown.filter((m) => /\d/.test(toldAs(m, founder))),
+    ...shown.filter((m) => !/\d/.test(toldAs(m, founder))),
+  ];
+  return ordered.slice(0, most).map((m) => toldAs(m, founder));
+}
+
+function toldFacts(
+  memory: readonly pathRepo.PathMemory[],
+  founder: string,
+  today?: string,
+): pathRepo.PathMemory[] {
+  return currentOnes(memory).filter(
     (m) =>
       m.status === 'confirmed' &&
       ['evidence', 'fact', 'milestone', 'decision'].includes(m.type) &&
@@ -702,9 +733,6 @@ export function concreteFact(
       stillTrue(toldAs(m, founder), m.createdAt.slice(0, 10), today) &&
       (m.type === 'decision' || concrete(toldAs(m, founder))),
   );
-  const figure = ranked.find((m) => m.type !== 'decision' && /\d/.test(toldAs(m, founder)));
-  const told = figure ?? ranked[0];
-  return told === undefined ? null : toldAs(told, founder);
 }
 
 /** The words that name the venture, and everything its record says. */
@@ -1365,7 +1393,10 @@ export function decide(input: DecideInput): Decision {
     (u.choice === null
       ? u.kind === 'choice' && u.stepPlayId !== null && u.stepPlayId !== play.id && u.playId !== play.id
       : !fitsAsk(play, u.choice.pick));
-  const ofPlay = passedOver ? null : (play?.referral ?? null);
+  // A securities lawyer is for terms on the table, not for whether to raise at all ("am I ready to raise?": lab, 2026-12-01).
+  const termsLater =
+    play?.id === 'raise-or-grow' && (u?.referral ?? null) === null && !TALKS_TERMS.test(message);
+  const ofPlay = passedOver || termsLater ? null : (play?.referral ?? null);
   const found1 = (byReading ? (passing ?? ofPlay) : (ofPlay ?? passing)) ?? referralPlay?.referral ?? null;
   // What to bring is what came.
   const referral =

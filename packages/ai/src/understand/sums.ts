@@ -551,7 +551,19 @@ function sumOf(raw: RawSum, c: SumContext): Summed {
     n.t === 'name' ? inputOfName(n.name).unit === '%' : literals.get(n)?.mark === '%';
   const anyPercent = leaves.some(isPercent);
   const divides = nodes.some((n) => n.t === 'bin' && n.op === '/');
-  const asShare = !perHundred && (raw.unit !== '%' || (!timesHundred && (divides || anyPercent)));
+  // "1 − rate" says itself that rate is a share, whatever else the sum does with 100.
+  const fromOne = nodes.some(
+    (n) =>
+      n.t === 'bin' &&
+      n.op === '-' &&
+      n.a.t === 'num' &&
+      n.a.v === 1 &&
+      (n.b.t === 'num' || n.b.t === 'name') &&
+      isPercent(n.b),
+  );
+  const asShare = !perHundred && (raw.unit !== '%' || fromOne || (!timesHundred && (divides || anyPercent)));
+  // A share is said as a percentage once: by the sum's own "× 100", or here.
+  const hundredfold = raw.unit === '%' && asShare && !timesHundred;
   const leafOf = (n: Expr & { t: 'num' | 'name' }): Leaf => {
     const value = n.t === 'num' ? (literals.get(n)?.value ?? n.v) : inputOfName(n.name).value;
     if (isPercent(n)) return { value: asShare && !pctArgs.has(n) ? value / 100 : value, money: 0 };
@@ -563,7 +575,11 @@ function sumOf(raw: RawSum, c: SumContext): Summed {
     return { value, money: input.open === true ? null : input.unit === '$' ? 1 : 0 };
   };
   let found = evaluate(expr, leafOf);
-  if (raw.unit === '%' && typeof found !== 'string' && (asShare ? found.value * 100 : found.value) > 100) {
+  if (
+    raw.unit === '%' &&
+    typeof found !== 'string' &&
+    (hundredfold ? found.value * 100 : found.value) > 100
+  ) {
     const turned = turnedShare(expr, `${raw.label}. ${c.askText}`);
     const again = turned === null ? null : evaluate(turned, leafOf);
     if (turned !== null && again !== null && typeof again !== 'string') {
@@ -576,7 +592,9 @@ function sumOf(raw: RawSum, c: SumContext): Summed {
   if (typeof found === 'string') return { drop: found };
   const wants = raw.unit === '$' ? 1 : 0;
   if (found.money !== null && found.money !== wants) return { drop: 'units' };
-  const total = raw.unit === '%' && asShare ? found.value * 100 : found.value;
+  const total = hundredfold ? found.value * 100 : found.value;
+  // A chance is never more than all of it, nor less than none.
+  if (raw.unit === '%' && CHANCE.test(raw.label) && (total > 100 || total < 0)) return { drop: 'range' };
   // "kits to pay for the table": so many, however it is marked.
   const things = raw.unit === 'x' ? COUNTED.exec(raw.label)?.[1]?.toLowerCase() : undefined;
   const unit: SumUnit = things === undefined ? raw.unit : 'units';
@@ -704,6 +722,9 @@ function inOnePeriod(
 }
 
 /** The sums of a reading, worked out by code from numbers the founder gave. */
+/** A sum that is a chance: of all there is, so between none and all of it. */
+const CHANCE = /\b(?:chance|probability|likel(?:y|ihood)|odds|share of|percent of (?:all|the))\b/iu;
+
 export function checkSums(
   raw: Pick<RawUnderstanding, 'inputs' | 'sums'>,
   sources: SumSources,

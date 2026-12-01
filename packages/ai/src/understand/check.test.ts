@@ -192,6 +192,23 @@ describe('sums', () => {
     expect(u?.sums[0]?.said ?? null).toBe(said);
   });
 
+  it('takes a percentage from one as its share, with or without "× 100"', () => {
+    const odds = (expr: string) =>
+      sumsOf('the kit flagged 30 of 40 mouldy loaves and 6 of 60 fresh ones; 4% of a batch go off. so?', {
+        inputs: [
+          input('off', 4, '%', 'message'),
+          input('flagged', 30, 'count', 'message'),
+          input('mouldy', 40, 'count', 'message'),
+          input('wrong', 6, 'count', 'message'),
+          input('fresh', 60, 'count', 'message'),
+        ],
+        sums: [sum(expr, { label: 'the chance a flagged loaf is mouldy', unit: '%' })],
+      }).understanding?.sums[0]?.said ?? null;
+    const bayes = 'off * (flagged / mouldy) / (off * (flagged / mouldy) + (1 - off) * (wrong / fresh))';
+    expect(odds(`${bayes} * 100`)).toBe('23.8%');
+    expect(odds(bayes)).toBe('23.8%');
+  });
+
   it('rounds up a count to reach, and no other', () => {
     const of = (over: Partial<RawUnderstanding['sums'][number]>, message = 'and the year') =>
       sumsOf(message, {

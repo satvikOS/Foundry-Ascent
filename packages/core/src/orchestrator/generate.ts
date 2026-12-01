@@ -30,6 +30,7 @@ import {
   type SentenceGateOptions,
   type StreamStopReason,
   type ThinkEffort,
+  type UnfitReason,
 } from '@foundry/ai';
 import { CoachResponse, type CoachMode, type TurnChannel, type TurnStreamEvent } from '@foundry/contracts';
 
@@ -357,9 +358,28 @@ const SPOKEN_UNIT_CHARS = 280;
 export const REPAIR_BUDGET_MS = { text: 2_500, voice: 1_200 } as const;
 /** Longest the step line of a whole reply that came without one is waited for, from the end of the reply. */
 export const STEP_ASK_BUDGET_MS = { text: 1_500, voice: 1_000 } as const;
-/** What the writer is asked when its whole reply came without its step line. */
-export const STEP_ASK = (reply: string): string =>
-  `[Your reply was: "${reply.replace(/\s+/gu, ' ').trim().slice(0, 900)}"\nIt has no last line. Write only that line now, about the thing the reply tells them to do, in the form NEXT: <one thing to do> | DONE: <what will be true then>, or NEXT: same. Nothing else.]`;
+/** Why a step line could not be kept, as the writer is told it. */
+const UNFIT_SAID: Readonly<Record<UnfitReason, string>> = {
+  missing: '',
+  form: 'it was not in the form',
+  verb: 'it named no thing to do',
+  long: 'it was too long',
+  two: 'it held two things at once',
+  date: 'it named a day they did not',
+  figure: 'it had a number they did not give',
+  name: 'it had a name they did not give',
+  hours: 'it is more than their hours allow',
+  person: 'it is a person’s to decide, not theirs to do',
+  refused: 'it is what they said they will not do',
+  closed: 'it is what they said is over',
+};
+/** What the writer is asked when its whole reply came without its step line, or with one that could not be kept. */
+export const STEP_ASK = (reply: string, unfit: UnfitReason | null = null): string =>
+  `[Your reply was: "${reply.replace(/\s+/gu, ' ').trim().slice(0, 900)}"\n${
+    unfit === null || UNFIT_SAID[unfit] === ''
+      ? 'It has no last line. Write only that line now'
+      : `Its last line could not be kept: ${UNFIT_SAID[unfit]}. Write only that line again, one thing in under 25 words`
+  }, about the thing the reply tells them to do, in the form NEXT: <one thing to do> | DONE: <what will be true then>, or NEXT: same. Nothing else.]`;
 const STEP_ASK_TOKENS = 90;
 
 function wordCount(text: string): number {
@@ -826,7 +846,7 @@ export async function generateStreamed(a: StreamArgs): Promise<Generation> {
             stableChars: a.promptCache?.systemChars ?? 0,
             guided: gate.guided,
           }),
-          messages: [...a.messages, { role: 'user', content: STEP_ASK(gate.text) }],
+          messages: [...a.messages, { role: 'user', content: STEP_ASK(gate.text, gate.stepUnfit) }],
           // A line of a few words, in a short budget: the reading's quick model writes it (docs/architecture/understand.md).
           route: 'understand',
           ...(a.promptCache ? { promptCache: a.promptCache } : {}),

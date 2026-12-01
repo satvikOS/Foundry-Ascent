@@ -105,6 +105,32 @@ describe('who has the answer', () => {
     expect(t.prompt.reading?.opened).toBe('position');
   });
 
+  it('whether to raise brings no securities lawyer; terms on the table bring a lawyer', () => {
+    const read = understood({
+      ...FULL,
+      kind: 'choice',
+      playId: 'raise-or-grow',
+      stepPlayId: 'raise-or-grow',
+    });
+    const ready = readTurnOf('be honest. am I ready to raise money?', read, on('raise-or-grow'));
+    const terms = readTurnOf(
+      'An angel sent a SAFE with a valuation cap. Do I sign it?',
+      read,
+      on('raise-or-grow'),
+    );
+    expect(ready.decision.referral?.category).not.toBe('securities_investment');
+    expect(terms.decision.referral).not.toBeNull();
+  });
+
+  it('news asked as "what now" is the writer’s, with the reading', () => {
+    const message = 'The hotel buyer turned us down. She says they already have a supplier. What now?';
+    expect(readTurnOf(message, understood(FULL), on('price-test')).decision.fired).toBe('news');
+    expect(
+      readTurnOf(message, understood({ ...FULL, kind: 'next', also: ['result'] }), on('price-test')).decision
+        .decidedBy?.answer,
+    ).toBe('reading');
+  });
+
   it.each(['draft', 'feelings', 'integrity'] as const)(
     'a rule that read the message as news gives way to a reading of %s',
     (kind) => {

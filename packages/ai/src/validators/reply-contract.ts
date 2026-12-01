@@ -1147,6 +1147,8 @@ function saysBring(reply: string, referral: NonNullable<PromptGuidance['referral
   return unitsOf(reply).some((u) => {
     if (!CARRIES.test(u.text)) return false;
     const shared = sharedCount(bring, stemsOf(u.text));
+    // Said to the office itself, with any of it, it is said: one list to bring is enough.
+    if (shared >= 1 && namesOffice(u.text, referral)) return true;
     return shared >= Math.min(2, bring.size) && shared / bring.size >= 0.2;
   });
 }

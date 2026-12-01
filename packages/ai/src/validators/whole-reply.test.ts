@@ -268,6 +268,24 @@ describe('what is missing is added whole', () => {
       'Talk to a business lawyer before you sign. Bring them the lease and what was promised.',
     ]);
   });
+  it('no second list to bring where the reply gave the office one of its own', () => {
+    const g = guidance(
+      { referral: 'immigration' },
+      {
+        referral: {
+          who: 'The International Services Office, before any work starts',
+          bring: 'Your visa, program and end date, the list of what you did and plan to do',
+        },
+      },
+    );
+    expect(
+      missingOf(
+        'Talk to the International Services Office first. Bring the International Services Office your visa, your partner’s and the orders so far.',
+        g,
+        'text',
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('the fitted step', () => {
@@ -488,6 +506,14 @@ describe('a reply that came without its step line', () => {
       'NEXT: Ask the 2 who waited what that day cost them | DONE: Both answered',
     ).units;
     expect(tail.map((u) => u.text).join('')).toMatch(/\*\*Next:\*\* Ask the 2 who waited/);
+  });
+
+  it('with two things at once in it, is asked for again too', () => {
+    const gate = gateOf(true);
+    gate.open();
+    gate.push(`${BODY}\nNEXT: Call the two who waited; ask what that day cost them | DONE: Both answered`);
+    gate.end();
+    expect(gate.stepDue).toBe(true);
   });
 
   it('with none in time, has the play’s step; without the ask, has it at once', () => {
