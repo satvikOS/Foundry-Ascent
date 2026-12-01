@@ -67,7 +67,8 @@ export function positionCard(
   const proven: string[] = shows.map((c) => `${short(c.criterion)}: ${cell(c.evidence ?? '', 8)}`);
   // Facts of their record that no criterion shows yet are what they have too, and first.
   const own = known.filter((k) => k.trim() !== '' && !proven.some((p) => p.includes(k.slice(0, 20))));
-  proven.unshift(...own.map((k) => cell(k, 14)));
+  // Whole as they said it, where it is a line ("three friends said they …" lost what they said).
+  proven.unshift(...own.map((k) => cell(k, 22)));
   const open = decision.missing.map(short);
   // A row for each thing proven or still open, the stage on the first.
   const rows = Math.min(MOST_ROWS, Math.max(1, proven.length, open.length));
@@ -78,7 +79,7 @@ export function positionCard(
       const stage = r === 0 ? `${String(at + 1)} of ${String(count)}: ${cell(title, 8)}` : '';
       const has = proven[r] ?? (r === 0 && proven.length === 0 ? 'nothing yet' : '');
       const lacks = open[r] ?? (r === 0 && open.length === 0 ? 'nothing' : '');
-      return `| ${stage} | ${cell(has, 16)} | ${cell(lacks, 12)} |`;
+      return `| ${stage} | ${cell(has, 22)} | ${cell(lacks, 12)} |`;
     }),
   ].join('\n');
   const nodes = stages.map((s, i) => {

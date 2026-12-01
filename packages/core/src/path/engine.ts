@@ -712,12 +712,26 @@ export function recordFacts(
   most = 3,
 ): string[] {
   const shown = toldFacts(memory, founder, today).filter((m) => m.type === 'evidence' || m.type === 'fact');
-  // Those with a figure first: a count is what a stage is proven by.
-  const ordered = [
-    ...shown.filter((m) => /\d/.test(toldAs(m, founder))),
-    ...shown.filter((m) => !/\d/.test(toldAs(m, founder))),
-  ];
-  return ordered.slice(0, most).map((m) => toldAs(m, founder));
+  // What they said before what was noted of it; those with a figure first: a count is what a stage is proven by.
+  const theirs = (m: pathRepo.PathMemory): boolean => m.origin !== 'ai' || m.vouched === true;
+  const ordered = [true, false].flatMap((own) =>
+    [true, false].flatMap((counted) =>
+      shown.filter((m) => theirs(m) === own && /\d/.test(toldAs(m, founder)) === counted),
+    ),
+  );
+  // A note that says again what one before it said, its figures and no others, is the same fact ("9 degrees cooler");
+  // what they said themselves always stands, however small a number it shares.
+  const taken: string[] = [];
+  for (const m of ordered) {
+    const said = toldAs(m, founder);
+    const figures = said.match(/\d+(?:[.,]\d+)?/gu) ?? [];
+    const again = taken.some((t) => {
+      const before: readonly string[] = t.match(/\d+(?:[.,]\d+)?/gu) ?? [];
+      return figures.length > 0 ? figures.every((f) => before.includes(f)) : t === said;
+    });
+    if (!again || theirs(m)) taken.push(said);
+  }
+  return taken.slice(0, most);
 }
 
 function toldFacts(
@@ -1393,11 +1407,17 @@ export function decide(input: DecideInput): Decision {
     (u.choice === null
       ? u.kind === 'choice' && u.stepPlayId !== null && u.stepPlayId !== play.id && u.playId !== play.id
       : !fitsAsk(play, u.choice.pick));
-  // A securities lawyer is for terms on the table, not for whether to raise at all ("am I ready to raise?": lab, 2026-12-01).
+  const ofPlay = passedOver ? null : (play?.referral ?? null);
+  const found0 = (byReading ? (passing ?? ofPlay) : (ofPlay ?? passing)) ?? referralPlay?.referral ?? null;
+  // A securities lawyer is for terms on the table, not for whether to raise at all, however it came: by the play, or by a
+  // meaning near raising ("am I ready to raise?", "my cofounder wants to raise": lab, 2026-12-01).
   const termsLater =
-    play?.id === 'raise-or-grow' && (u?.referral ?? null) === null && !TALKS_TERMS.test(message);
-  const ofPlay = passedOver || termsLater ? null : (play?.referral ?? null);
-  const found1 = (byReading ? (passing ?? ofPlay) : (ofPlay ?? passing)) ?? referralPlay?.referral ?? null;
+    found0 !== null &&
+    found0 === playOf(playbook, 'raise-or-grow')?.referral &&
+    (u?.referral ?? null) === null &&
+    risky === null &&
+    !TALKS_TERMS.test(message);
+  const found1 = termsLater ? null : found0;
   // What to bring is what came.
   const referral =
     found1 !== null && u !== null && found1.category === 'legal' && tellsLegalLetter(message)

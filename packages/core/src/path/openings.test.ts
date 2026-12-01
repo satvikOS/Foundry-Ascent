@@ -679,6 +679,20 @@ describe('the step the writer fits', () => {
     expect(refit.decision.keeps).toMatchObject({ write: 'change', storedVersion: 1, fitted: true });
   });
 
+  it('fitted from "what next", has none of the parts that pick a step', () => {
+    const turn = readTurnOf(
+      'what should my next step be',
+      understood({ kind: 'next', playId: 'what-next' }),
+      on([]),
+    );
+    const kept = fitTurn(PLAYBOOK, turn, {
+      title: 'Ask 5 market regulars to buy a jar',
+      doneWhen: '5 were asked and you know how many paid',
+    });
+    expect(kept.decision.keeps?.view.playId).toBe('what-next');
+    expect(kept.guidance?.step?.items).toEqual([]);
+  });
+
   it('same keeps the open step; none, the turn’s own', () => {
     const turn = readTurnOf(message, understood(B2B), on([onStep('pricing')]));
     const same = fitTurn(PLAYBOOK, turn, 'same');

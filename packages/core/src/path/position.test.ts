@@ -63,6 +63,40 @@ describe('their position, as code draws it', () => {
     expect(card).not.toContain('paid roof trials');
   });
 
+  it('shows a fact once, as they said it, never a note that says it again with words of its own', () => {
+    const bench = memory({
+      type: 'evidence',
+      title: 'Bench test',
+      content:
+        'On the bench the new filter caught 7 grams of grit an hour more than the stock part over an August week.',
+    });
+    const note = {
+      ...bench,
+      id: 'aaaaaaaa-0000-4000-8000-0000000000a1',
+      origin: 'ai',
+      content: 'The filter beat the stock part by 7 grams an hour on the hot bench.',
+    };
+    const growers = memory({
+      type: 'evidence',
+      title: 'Growers',
+      content: 'Five growers called; three said grit clogs the line; none was asked what they would pay.',
+    });
+    const spares = memory({
+      type: 'fact',
+      title: 'Spares',
+      content: 'Each grower keeps 7 spare filters in the shed.',
+    });
+    const t = readTurnOf(LOST, understood({ kind: 'next' }), {
+      reads: { ...NO_READS, steps: [onStep('pricing')], memory: [note, bench, growers, spares] },
+    });
+    const card = t.prompt.lead?.text ?? '';
+    expect(card).toContain('than the stock part over an August week');
+    expect(card).not.toContain('hot bench');
+    // Two things they said that share a number are two things.
+    expect(card).toContain('7 spare filters');
+    expect(card).toContain('none was asked what they would pay');
+  });
+
   it('opens once in a conversation: asked again, the writer goes on from it', () => {
     const first = readTurnOf(LOST, understood({ kind: 'next' }), ON);
     const again = readTurnOf('ok now what', understood({ kind: 'next' }), {

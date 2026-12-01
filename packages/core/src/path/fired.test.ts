@@ -4,6 +4,7 @@ import { type Understanding } from '@foundry/ai';
 import { type pathRepo } from '@foundry/db';
 
 import { NO_READS } from './testing/inputs.js';
+import { TEST_MODEL } from './testing/meaning.js';
 import { onStep, readTurnOf, replyOf, sumOf, understood } from './testing/understood.js';
 import { type PathTurnInput } from './turn.js';
 import { decides, NOTHING } from './understood.js';
@@ -120,6 +121,36 @@ describe('who has the answer', () => {
     );
     expect(ready.decision.referral?.category).not.toBe('securities_investment');
     expect(terms.decision.referral).not.toBeNull();
+  });
+
+  it.each<[string, Partial<Understanding>, string]>([
+    [
+      'a co-founder pushing to raise, read as an update',
+      { ...FULL, kind: 'update', playId: null },
+      'price-test',
+    ],
+    [
+      'whether to raise, read as a choice',
+      { ...FULL, kind: 'choice', playId: 'raise-or-grow' },
+      'find-ten-people',
+    ],
+  ])('%s, about as near raising in meaning as the floor, brings no securities lawyer', (_, read, step) => {
+    const near = {
+      modelId: TEST_MODEL,
+      plays: [
+        { playId: 'raise-or-grow', score: 0.399 },
+        { playId: 'cofounder-left', score: 0.355 },
+      ],
+    };
+    const t = readTurnOf(
+      'how are we doing overall? my co-founder keeps pushing to raise an angel round',
+      understood(read),
+      {
+        ...on(step),
+        near,
+      },
+    );
+    expect(t.decision.referral?.category).not.toBe('securities_investment');
   });
 
   it('news asked as "what now" is the writer’s, with the reading', () => {

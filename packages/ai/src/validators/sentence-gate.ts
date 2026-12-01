@@ -2068,7 +2068,8 @@ export class SentenceGate {
       !/\?["'”’)\]*_]*\s*$/u.test(rawUnit) &&
       (this.#quoteQueue === null ||
         this.#queueKind === 'quote' ||
-        this.#kindOf(rawUnit, this.#cursor) === null) &&
+        // A sentence that goes on in a held item, on no line of its own, is of the block (lab, 2026-12-01).
+        (this.#kindOf(rawUnit, this.#cursor) === null && /^\s*\n/u.test(rawUnit))) &&
       (this.#overLong ||
         this.#answerWords + words(this.#heldBlock().replace(/\|/gu, ' ')) + words(rawUnit) >
           WHOLE_TYPED_WORDS)

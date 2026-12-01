@@ -1039,6 +1039,8 @@ export function fitTurn(playbook: Playbook, turn: PathTurn, fitted: Fitted | nul
       ...into.view,
       title: fitted.title,
       doneWhen: `${bare(fitted.doneWhen)}.`,
+      // The parts of "what next" are how to pick a step, never how to do the one picked (lab, 2026-12-01).
+      items: into.view.playId !== null && PICKS_A_STEP.has(into.view.playId) ? [] : into.view.items,
       dueOn: prompt.fit.dueOn,
       status: theirs ? 'next' : 'now',
     },
@@ -1054,6 +1056,9 @@ export function fitTurn(playbook: Playbook, turn: PathTurn, fitted: Fitted | nul
     prompt: withFitted(prompt, fitted),
   };
 }
+
+/** Plays whose parts choose the step rather than do it. */
+const PICKS_A_STEP: ReadonlySet<string> = new Set(['what-next']);
 
 /** Numbers the message takes back ("three and not two"): nothing beside the new ones says them. */
 const goneIn = (message: string): number[] =>
@@ -3227,7 +3232,8 @@ export function followUpsOf(decision: Decision): string[] {
   const { kind, step } = decision;
   if (step === null || !['coaching', 'report', 'news', 'new_idea'].includes(kind)) return [];
   return [
-    ...(decision.howTo ? [] : [HOW_FOLLOW_UP]),
+    // A step with no parts has no first part to ask about.
+    ...(decision.howTo || step.view.items.length === 0 ? [] : [HOW_FOLLOW_UP]),
     ...(decision.smaller === null ? [SMALLER_FOLLOW_UP] : []),
   ];
 }

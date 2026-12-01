@@ -97,6 +97,29 @@ If 3 of the next 10 would pay $40 more to skip the wait, rent it; if fewer, book
     expect(why(w)).toEqual([]);
   });
 
+  it('past its words, keeps a list begun whole, the sentences of an item with it, and cuts what follows', () => {
+    const draft = `Not yet, and here is the reason in plain words: 2 of 14 waited one day, so one kiln still holds for now. What you do not know is what that day of waiting cost the two of them, or whether they would pay more to skip it.
+
+Here is what you have:
+
+1. **Waits:** Two students out of fourteen waited, and only once. That is a rare queue rather than a steady one, and a rare queue is something a better booking sheet can usually absorb without new rent.
+2. **The cost:** A second kiln adds $40 to every week, busy or quiet. Quiet weeks would carry that rent with nobody firing, and the summer months are the quietest of the whole year for a studio like yours.
+3. **What settles it:** Whether the two who waited would have paid to skip the day. Their answer tells you more than a guess about demand, because it comes from the only people who have felt the wait themselves.
+
+A paragraph after the list that runs past the words a typed answer holds, and goes for that alone.
+NEXT: Ask the 2 who waited what that day cost them | DONE: Both answered`;
+    const w = write(draft);
+    expect(w.text).toContain('3. **What settles it:**');
+    expect(w.text).toContain(
+      'That is a rare queue rather than a steady one, and a rare queue is something a better booking sheet can usually absorb without new rent.',
+    );
+    expect(w.text).toContain(
+      'Their answer tells you more than a guess about demand, because it comes from the only people who have felt the wait themselves.',
+    );
+    expect(w.text).not.toContain('A paragraph after the list');
+    expect(why(w)).not.toContain('list');
+  });
+
   it.each([1, 3, 7, 50])(
     'whatever the stream is cut into (%d), the step line is never shown as it came',
     (by) => {
