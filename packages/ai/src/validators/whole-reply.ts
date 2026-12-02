@@ -31,7 +31,7 @@ import { isListUnit, letterOpen, unitsOf, wordsIn } from './units.js';
 
 /** A step line of the writer's own, beside the one code writes. */
 const STEP_LINE =
-  /^[\s*_>#-]*(?:(?:your )?next(?: step)?|on your path,? next is|done when|do it by|deadline)[*_]*\s*[:—]/iu;
+  /^\s*(?:(?:[-*+•]|\d{1,3}[.)])\s+)?[*_>#\s]*(?:(?:your )?next(?: step)?|on your path,? next is|done when|do it by|deadline)[*_]*\s*[:—]/iu;
 
 /** The figure the server opened with, worked out once more. */
 function saysFigureAgain(text: string, guidance: PromptGuidance): boolean {

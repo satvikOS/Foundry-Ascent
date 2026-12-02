@@ -518,6 +518,11 @@ export class AppStack extends Stack {
     acknowledge(
       migrateProvider.node.findChild('framework-onEvent'),
       {
+        id: 'AwsSolutions-L1',
+        reason:
+          'AWS CDK selects the runtime for its migration provider framework and updates it with the framework code.',
+      },
+      {
         id: managedPolicy('service-role/AWSLambdaBasicExecutionRole'),
         reason:
           'CDK custom-resource provider framework function (aws-cdk-lib managed); it only relays CloudFormation events to FoundryAscent-Migrate and writes its own logs.',

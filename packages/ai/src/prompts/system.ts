@@ -400,7 +400,7 @@ const OUTPUT_RULES = (
       : `- mode: "${mode}".`,
     channel === 'voice'
       ? '- answer: the transcript of what you say (see the voice call rules), with no [E#] ids.'
-      : '- answer: your reply to the founder as conversational Markdown, as described under "How you talk", with inline\n  [E#] citations.',
+      : '- answer: your reply to the founder as conversational Markdown, as described under "How you talk", with inline\n  [E#] citations. Put each citation inside the sentence it supports, before the final punctuation.',
     '  Only your words to the founder: never the mode name, claims, notes or field names in it.',
     channel === 'voice'
       ? '- spoken: the short spoken version of the answer (see the voice call rules).'

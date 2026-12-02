@@ -15,6 +15,7 @@ import {
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import { LAMBDA_CONTRACT } from '../lib/lambda-contract.js';
+import { acknowledge } from '../lib/nag.js';
 
 /**
  * Prepended to every bundle. CommonJS dependencies bundled into ESM call `require` (esbuild's `__require`
@@ -100,6 +101,10 @@ export class PlatformFunction extends Construct {
         charset: Charset.UTF8,
         logLevel: LogLevel.WARNING,
       },
+    });
+    acknowledge(this.function, {
+      id: 'AwsSolutions-L1',
+      reason: 'Node.js 24 is the supported LTS used by CI and the bundle contract. Upgrade those together.',
     });
   }
 }
