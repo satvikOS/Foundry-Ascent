@@ -7,7 +7,7 @@ import { validateCoachResponse } from './coach-response.js';
 import { checkStep, readNext, splitNext, withFitted } from './fitted-step.js';
 import { SentenceGate } from './sentence-gate.js';
 import { saysLeadAgain } from './reply-contract.js';
-import { isWholeReply, missingOf, repairBrief } from './whole-reply.js';
+import { isWholeReply, missingOf, repairBrief, wholeUnit } from './whole-reply.js';
 
 /** A potter with one rented kiln, whose message was read: the writer writes the whole reply and its step. */
 
@@ -654,5 +654,163 @@ describe('the step they are on, asked about again with no news', () => {
     const w = write(`${GOOD.split('\nNEXT:')[0]}\nNEXT: Ask the 3 who waited | DONE: All 3 answered`, kept);
     expect(w.text).toMatch(/\*\*Next:\*\* List 12 studios in town/);
     expect(w.gate.step?.fitted).toBe('same');
+  });
+});
+
+describe('the opening, said again on a call', () => {
+  /** A brewer who sells kombucha at a Saturday market, asked what a café order makes them a bottle. */
+  const ASKED =
+    'I sell my kombucha at the Saturday market. The café will take it at $4 a bottle, and brewing and bottling costs me $1. What do I make on each?';
+  const lead = {
+    text: 'You make $3 a bottle through the café: $4 − $1.',
+    voice: 'You make $3 a bottle through the café, $4 minus $1.',
+  };
+  const BREW: PromptGuidance = {
+    ...STEP_ONLY,
+    firstTime: false,
+    said: ASKED,
+    reading: {
+      kind: 'sum',
+      ask: 'what a café bottle makes',
+      secondAsk: null,
+      points: [],
+      record: [],
+      avoid: null,
+      opened: 'sum',
+      referral: null,
+      inOrder: false,
+      figures: [{ value: 3, unit: '$' }],
+    },
+    fit: {
+      title: 'Ask the café owner to pay for the first case before you brew it',
+      parts: ['Name the case price', 'Ask when the café pays'],
+      doneWhen: 'The café paid or said no',
+      trap: 'Brewing the case first',
+      way: 'Ask when they pay, not whether they like it',
+      open: null,
+      hours: null,
+      dueOn: '2026-11-27',
+    },
+    lead,
+    calc: [lead.text],
+  };
+  const NEXT_LINE =
+    'NEXT: Ask the café owner to pay for the first case before you brew it | DONE: The café paid or said no';
+  /** The same brewer, asked whether to sign a year of supply: a contracts lawyer decides that. */
+  const SIGN =
+    'The café wants a year of supply at $4 a bottle, in writing, and I would sign it tomorrow. Should I?';
+  const LEGAL: PromptGuidance = {
+    ...STEP_ONLY,
+    firstTime: false,
+    said: SIGN,
+    reading: {
+      kind: 'question',
+      ask: 'whether to sign a year of supply',
+      secondAsk: null,
+      points: [],
+      record: [],
+      avoid: null,
+      opened: null,
+      referral: 'legal',
+      inOrder: false,
+    },
+    fit: BREW.fit,
+    referral: {
+      who: 'A contracts lawyer; ask the program lead for a referral',
+      bring: 'The one-page offer and the three worst things that could happen',
+      before: 'you sign anything',
+    },
+  };
+  const say = (
+    draft: string,
+    g: PromptGuidance = BREW,
+    asked: string = ASKED,
+  ): { readonly text: string; readonly why: string[] } => {
+    const gate = new SentenceGate({
+      personaName: 'Thomas',
+      mentor: true,
+      otherVentureNames: [],
+      otherVentureCanaries: [],
+      founderText: asked,
+      guidance: g,
+      today: TODAY,
+      keepDropped: true,
+      knownFigures: asked,
+      support: buildSupportIndex({ evidence: [], founderText: asked, guidanceText: g.fit?.title ?? '' }),
+      spoken: true,
+      spokenWordBudget: 70,
+    });
+    const units = [...gate.open().units, ...gate.push(draft).units, ...gate.end().units];
+    return {
+      text: units.map((u) => u.spoken).join(' '),
+      why: gate.trace.dropped.map((d) => d.why ?? d.reason),
+    };
+  };
+
+  it('a near repeat of it, the same figures and most of its words, is not spoken twice (lab, 2026-12-01)', () => {
+    const out = say(
+      `You make $3 a bottle sold through the café—$4 minus $1 in brewing. The real question is whether the café reorders after the first case.\n${NEXT_LINE}`,
+    );
+    expect(out.text.match(/You make \$3 a bottle/g)).toHaveLength(1);
+    expect(out.text).toContain('The real question is whether the café reorders after the first case.');
+    expect(out.why).toEqual(['said']);
+  });
+
+  it('a sentence that shares a figure with it but says something new is kept', () => {
+    const out = say(`That $3 a bottle only matters if the café reorders.\n${NEXT_LINE}`);
+    expect(out.text).toContain('That $3 a bottle only matters if the café reorders.');
+    expect(out.why).toEqual([]);
+  });
+
+  it('who decides is spoken as a mentor says it, once, and the gate keeps it whole (lab, 2026-12-01)', () => {
+    const out = say(
+      `A year is a long time for a first order, and the café has not bought a case yet.\n${NEXT_LINE}`,
+      LEGAL,
+      SIGN,
+    );
+    expect(out.text).toContain(
+      'Before you sign anything, this one is for a contracts lawyer, so ask the program lead for a referral. Take them the one-page offer and the three worst things that could happen.',
+    );
+    expect(out.text.match(/contracts lawyer/g)).toHaveLength(1);
+    expect(out.text).not.toMatch(/Talk to |\. Bring /);
+    expect(out.text).toMatch(
+      /Your next step: ask the café owner to pay for the first case before you brew it by Friday\.$/,
+    );
+    expect(out.why).toEqual([]);
+  });
+});
+
+describe('a spoken sentence that carries the opening with a condition on it (review, 2026-12-01)', () => {
+  /** A student who prints phone stands and sells them at the maker fair, asked what each one makes. */
+  const PRINTS: PromptGuidance = {
+    ...STEP_ONLY,
+    firstTime: false,
+    lead: {
+      text: 'You make $6 a stand at the fair: $10 − $4.',
+      voice: 'You make $6 a stand at the fair, $10 minus $4.',
+    },
+  };
+  const spoken = (text: string): string | null =>
+    wholeUnit(text, PRINTS, { said: [], before: '', spoken: true }).cut;
+
+  it('stands: its extra words say when the figure holds, which the opening did not', () => {
+    expect(
+      spoken('You make $6 a stand at the fair, $10 minus $4, but only if the printer does not jam.'),
+    ).toBeNull();
+    expect(
+      spoken('You make $6 a stand at the fair, $10 minus $4, unless the filament price moves.'),
+    ).toBeNull();
+    expect(spoken('You make $6 a stand at the fair, $10 minus $4, because the table is free.')).toBeNull();
+  });
+
+  it('the opening in other words, with nothing on it, is still said once', () => {
+    expect(spoken('You make $6 a stand sold at the fair, $10 minus $4 in filament.')).toBe('said');
+    // Typed, the opening and a near repeat are both read: the rule is a call's alone.
+    expect(
+      wholeUnit('You make $6 a stand sold at the fair, $10 minus $4 in filament.', PRINTS, {
+        said: [],
+        before: '',
+      }).cut,
+    ).toBeNull();
   });
 });

@@ -1532,7 +1532,10 @@ export function createOrchestrator(
     }
     const { context, shown, generation } = answered;
     // The step the writer fitted to the founder is the turn's from here on: kept, shown and repeated as it is.
-    const stands = path === null || playbook === null ? path : fitTurn(playbook, path, answered.fitted);
+    const stands =
+      path === null || playbook === null
+        ? path
+        : fitTurn(playbook, path, answered.fitted, kit.now().toISOString().slice(0, 10));
     // A coaching turn's next action is the step the path decided, so call summaries and recaps name the same one.
     const decidedActions = stands === null ? null : nextActionsOf(stands.decision);
     const withPathFields = (c: typeof answered.checked): typeof answered.checked =>

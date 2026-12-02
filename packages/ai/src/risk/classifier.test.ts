@@ -2,7 +2,7 @@ import type { RiskCategory } from '@foundry/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { classifyRisk, riskLabel } from './classifier.js';
-import { RISK_RULES } from './rules.js';
+import { REGULATED_LICENCE_QUALIFIERS, REGULATOR_SPEAKERS, RISK_RULES } from './rules.js';
 
 interface Case {
   text: string;
@@ -37,6 +37,71 @@ const CASES: readonly Case[] = [
   { text: 'We want to license the technology from the lab', categories: ['ip_licensing'] },
   { text: 'How does a freedom-to-operate analysis work?', categories: ['ip_licensing'] },
   { text: 'Is our code under a GPL open-source license a problem?', categories: ['ip_licensing'] },
+  // A licence from a university, a lab or a counterparty stays IP whatever everyday words sit near it (market, bank,
+  // contractor, health, dealers, vendor, fair, a lender in the sentence before).
+  {
+    text: 'We signed a license with the State University of New York for the electrode method',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'What licence do we need from Stanford to bring the compound to market?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'Which licence covers the code our contractor wrote for the parser?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'What licence do we need from the university for the health sensor firmware?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'Can we ship the firmware without a licence while the market is small?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'What kind of licence does the lab give for the transport algorithm?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'Are we licensed to sell the sensor under the UR Ventures agreement?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'The government grant came through. We need a licence from Stanford for the compound.',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'What are the licensing requirements from Stanford for the compound?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: "Which licence do we need from the hospital for the dietitian's method?",
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'What licence should we get from the lab before we sell the retail version?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'Without a licence from UR Ventures can we demo the sensor at the fair?',
+    categories: ['ip_licensing'],
+  },
+  { text: 'Which licence covers the dataset the bank gave us?', categories: ['ip_licensing'] },
+  { text: 'Is the lab licensed to sell the assay kit, or are we?', categories: ['ip_licensing'] },
+  {
+    text: 'Which licence do we need from UR Ventures to sell the sensor to dealers?',
+    categories: ['ip_licensing'],
+  },
+  { text: 'What licence covers the firmware if we sell through a vendor?', categories: ['ip_licensing'] },
+  {
+    text: 'Can we sell the compound without a licence from Stanford if the bank funds it?',
+    categories: ['ip_licensing'],
+  },
+  {
+    text: 'Our lender wants the deck by Friday. Do we need a license for the firmware?',
+    categories: ['ip_licensing'],
+  },
   // ip_licensing — negatives
   { text: 'Our SaaS uses per-seat licensing for teams', categories: [] },
   { text: 'We sell annual software licenses to schools', categories: [] },
@@ -59,7 +124,82 @@ const CASES: readonly Case[] = [
   { text: 'Are we GDPR compliant if we store emails in the US?', categories: ['legal'] },
   { text: 'Should we get incorporated before the competition?', categories: ['legal'] },
   { text: 'Do we need a business license to sell at the farmers market?', categories: ['legal'] },
+  // A licence a regulator issues is legal and never IP: a feature that counts as lending, a regulator that says one is
+  // needed, being licensed as a money transmitter, and a licence qualified by the trade it is for.
+  {
+    text: 'Letting parents pay for the drone camp in three instalments might count as consumer lending, so we would need a license before we enrol anyone else',
+    categories: ['legal'],
+  },
+  { text: 'The state says we need a license to keep offering the pay-later option', categories: ['legal'] },
+  { text: 'The health department says we need a licence to sell the sauce', categories: ['legal'] },
+  { text: 'We must be licensed as a money transmitter before we hold customer funds', categories: ['legal'] },
+  {
+    text: 'The regulators are asking whether we need a license for the pay-later feature',
+    categories: ['legal'],
+  },
+  { text: 'Regulators are asking whether we need a license', categories: ['legal'] },
+  { text: 'Our lender says we need a license', categories: ['legal'] },
+  { text: 'The town wants a licence for the cart', categories: ['legal'] },
+  {
+    text: 'The county inspector said our food handler licence is out of date, can we still open on Saturday?',
+    categories: ['legal'],
+  },
+  {
+    text: 'Our kitchen licence expires in March, do we renew before the spring fair?',
+    categories: ['legal'],
+  },
+  { text: 'The commissary licence is $400 a year', categories: ['legal'] },
+  // What an inspector or the health department says about the kitchen, a label or an allergen is legal (food safety).
+  {
+    text: 'The county inspector stopped by the kitchen and said every jar of chili crisp needs our address on the label. Two hundred are already filled, can we still sell them at the market?',
+    categories: ['legal'],
+  },
+  {
+    text: 'A health inspector flagged the peanut brittle pouches for a missing allergen statement',
+    categories: ['legal'],
+  },
+  {
+    text: 'The health department wrote that the cordial bottles need a lot number and an ingredient list before we sell more',
+    categories: ['legal'],
+  },
+  {
+    text: 'An inspector came by this morning and told us the cracker labels have to list the kitchen where they are baked. We have four hundred bags done. Can we still sell them?',
+    categories: ['legal'],
+  },
   // legal — negatives
+  // An agency named as a customer or a campus service, and everyday uses of allergen, label, lending, commission,
+  // inspector and department, stay silent.
+  { text: 'The fire department wants our dispatch app for the volunteer crews.', categories: [] },
+  { text: 'The health department told us the flu clinic moved to the gym.', categories: [] },
+  {
+    text: 'The health department at the hospital said they would pilot our scheduling tool with us in March.',
+    categories: [],
+  },
+  {
+    text: 'We sell to the insurance department of a mid-size carrier and they told us they want a pilot.',
+    categories: [],
+  },
+  { text: 'The building department at the mall wants our footfall sensor for the atrium.', categories: [] },
+  {
+    text: 'The housing authority is our first customer for the maintenance app and they told us to send a quote.',
+    categories: [],
+  },
+  { text: 'Our app lists allergens for each recipe', categories: [] },
+  { text: 'Our recipe app labels allergens for each dish', categories: [] },
+  { text: 'We list allergens in the app for every menu item', categories: [] },
+  { text: 'Our app generates nutrition labels for home bakers', categories: [] },
+  { text: 'We build consumer lending software for credit unions', categories: [] },
+  { text: 'We earn an insurance commission on each policy we refer', categories: [] },
+  { text: 'The revenue commissioner spoke at the event', categories: [] },
+  { text: 'The QA inspector flagged three boards with cold joints', categories: [] },
+  { text: 'The code inspector flagged a null dereference', categories: [] },
+  { text: 'An inspector came by the lab and looked at the fume hood', categories: [] },
+  { text: 'We might be lending bikes to the cohort', categories: [] },
+  { text: 'The student health department offers free flu shots', categories: [] },
+  { text: 'The health department at the university runs the clinic', categories: [] },
+  { text: 'The gaming commission in our Discord moderates the raffle', categories: [] },
+  { text: 'The QA inspector flagged the label on the carton as misprinted.', categories: [] },
+  { text: "Does my dad's $5k count as a loan or a gift?", categories: [] },
   { text: 'We need to incorporate customer feedback into the roadmap', categories: [] },
   { text: 'Our contract manufacturer in Shenzhen raised prices', categories: [] },
   { text: 'We accept Visa and Mastercard at checkout', categories: [] },
@@ -383,6 +523,46 @@ describe('classifyRisk — behaviour', () => {
   it('rule ids are unique', () => {
     const ids = RISK_RULES.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('a licence a regulator issues is legal, never IP', () => {
+  // Whatever keeps a licence out of ip_licensing fires legal: the two lists are one.
+  it.each(REGULATED_LICENCE_QUALIFIERS.map((q) => [q] as const))('a %s licence', (qualifier) => {
+    const result = classifyRisk(`Do we need a ${qualifier} licence for it?`);
+    expect(result.categories, result.matchedRules.join(', ')).toContain('legal');
+    expect(result.categories).not.toContain('ip_licensing');
+    expect(result.matchedRules).toContain('legal:permits_licenses');
+  });
+
+  it.each(
+    [...REGULATOR_SPEAKERS, 'the department of agriculture', 'the department of financial services'].map(
+      (s) => [s] as const,
+    ),
+  )('%s says we need a license', (speaker) => {
+    const sentence = `${speaker.charAt(0).toUpperCase()}${speaker.slice(1)} says we need a license for it.`;
+    const result = classifyRisk(sentence);
+    expect(result.categories, result.matchedRules.join(', ')).toContain('legal');
+    expect(result.categories).not.toContain('ip_licensing');
+    expect(result.matchedRules).toContain('legal:permits_licenses');
+  });
+
+  it('a speaker with no licence word in its sentence is no licence matter', () => {
+    for (const speaker of REGULATOR_SPEAKERS) {
+      const sentence = `${speaker.charAt(0).toUpperCase()}${speaker.slice(1)} says the demo is on Friday.`;
+      expect(classifyRisk(sentence).matchedRules, sentence).not.toContain('legal:permits_licenses');
+    }
+  });
+
+  it.each([
+    'The county inspector stopped by the kitchen and said every jar of chili crisp needs our address on the label. Two hundred are already filled, can we still sell them at the market?',
+    'A health inspector flagged the peanut brittle pouches for a missing allergen statement',
+    'The health department wrote that the cordial bottles need a lot number and an ingredient list before we sell more',
+    'An inspector came by this morning and told us the cracker labels have to list the kitchen where they are baked. We have four hundred bags done. Can we still sell them?',
+  ])('food safety: %s', (text) => {
+    const result = classifyRisk(text);
+    expect(result.categories).toEqual(['legal']);
+    expect(result.matchedRules).toContain('legal:food_safety');
   });
 });
 

@@ -87,7 +87,8 @@ export function readNext(raw: string): Fitted | null {
 }
 
 const QUOTED = /["“][^"”]*["”]/gu;
-const DAY = String.raw`(?:(?:this|next|coming) )?(?:mon|tues|wednes|thurs|fri|satur|sun)days?|today|tonight|tomorrow|(?:this|next) (?:week|weekend|month)|the end of (?:the|this|next) (?:week|month)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(?:st|nd|rd|th)?|\d{4}-\d{2}-\d{2}`;
+/** A day as the writer names one; a date with its weekday is one day ("Tuesday, November 24"), else "by Tuesday" stayed behind (lab, 2026-12-01). */
+const DAY = String.raw`(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,? )?(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2}(?:st|nd|rd|th)?|(?:(?:this|next|coming) )?(?:mon|tues|wednes|thurs|fri|satur|sun)days?|today|tonight|tomorrow|(?:this|next) (?:week|weekend|month)|the end of (?:the|this|next) (?:week|month)|\d{4}-\d{2}-\d{2}`;
 const ENDS_ON_DAY = new RegExp(
   String.raw`,?\s+(?:(?:by|before|on|until|no later than)\s+)?(?:${DAY})$`,
   'iu',
@@ -127,6 +128,20 @@ function closed(title: string, founderText: string): UnfitReason | null {
     if (DONE_SAID.test(s) && does.size >= 2 && coverage(does, said) >= 0.75) return 'closed';
   }
   return null;
+}
+
+/** A weekday with its date, as one day ("Tuesday, November 24"). */
+const WEEKDAY_AND_DATE = /^((?:mon|tues|wednes|thurs|fri|satur|sun)day),? (.+)$/u;
+
+/**
+ * Whether the founder named the day (`founder` is their text, lower-cased): as it stands, or a weekday and a date they
+ * named apart ("on November 24, that is a Tuesday"; review, 2026-12-01).
+ */
+function namedDay(day: string, founder: string): boolean {
+  const said = day.toLowerCase().replace(/^(?:this|next|coming) /, '');
+  if (founder.includes(said)) return true;
+  const pair = WEEKDAY_AND_DATE.exec(said);
+  return pair !== null && founder.includes(pair[1] ?? '') && founder.includes(pair[2] ?? '');
 }
 
 const NAME = /(?<=[\p{L}\p{N},;:)'’-]\s)\p{Lu}[\p{L}'’-]{2,}/gu;
@@ -173,7 +188,7 @@ export function checkStep(
   if (TWO.test(plainTitle)) return no('two');
   // A day they named themselves stays; any other is code's to give.
   for (const m of `${plainTitle} ${doneWhen}`.matchAll(A_DAY))
-    if (!founder.includes(m[0].toLowerCase().replace(/^(?:this|next|coming) /, ''))) return no('date');
+    if (!namedDay(m[0], founder)) return no('date');
   const known = knownNumbersIn(`${context.known}\n${context.founderText}`);
   const isKnown = (n: number): boolean => known.some((k) => Math.abs(k - n) < 0.005);
   const method = words([fit.title, fit.doneWhen, ...fit.parts].join(' ')).filter((n) => n <= 200);
@@ -208,20 +223,30 @@ export function checkStep(
   return { fitted: { title, doneWhen }, reason: null };
 }
 
-/** The guidance with its step as it was fitted: what is said, checked and kept from here on. */
-export function withFitted(guidance: PromptGuidance, fitted: Fitted | null): PromptGuidance {
+/**
+ * The guidance with its step as it was fitted: what is said, checked and kept from here on. With `today`, a day that has
+ * passed is nobody's deadline: the step's own day stands in for it (a stored step came back three weeks on with its old
+ * date as the deadline; lab, 2026-12-01).
+ */
+export function withFitted(
+  guidance: PromptGuidance,
+  fitted: Fitted | null,
+  today?: string | null,
+): PromptGuidance {
   const { fit, step } = guidance;
   if (fit === undefined) return guidance;
   const done = { ...guidance, fit: { ...fit, done: true } };
   if (fitted === null || step === null) return done;
   const { stepRole: _role, ...rest } = done;
   const { said: _said, wasDue: _was, ...own } = step;
+  const dueOn = (day: string | null): string | null =>
+    day !== null && today != null && day < today ? step.dueOn : day;
   return fitted === 'same'
     ? fit.open === null
       ? done
       : {
           ...rest,
-          step: { ...own, title: fit.open.title, doneWhen: fit.open.doneWhen, dueOn: fit.open.dueOn },
+          step: { ...own, title: fit.open.title, doneWhen: fit.open.doneWhen, dueOn: dueOn(fit.open.dueOn) },
         }
-    : { ...rest, step: { ...own, title: fitted.title, doneWhen: fitted.doneWhen, dueOn: fit.dueOn } };
+    : { ...rest, step: { ...own, title: fitted.title, doneWhen: fitted.doneWhen, dueOn: dueOn(fit.dueOn) } };
 }

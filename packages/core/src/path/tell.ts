@@ -31,8 +31,8 @@ export const upperFirst = (text: string): string => `${text.charAt(0).toUpperCas
 export function listed(items: readonly string[]): string {
   const all = items.filter((i) => i.trim() !== '');
   if (all.length <= 1) return all[0] ?? '';
-  if (all.slice(0, -1).some((i) => i.includes(' and ')))
-    return `${all.slice(0, -1).join(', ')}, and ${all.at(-1) ?? ''}`;
+  // An "and" inside any item, the last too: "the idea on one page, and who the user is and who pays".
+  if (all.some((i) => i.includes(' and '))) return `${all.slice(0, -1).join(', ')}, and ${all.at(-1) ?? ''}`;
   return `${all.slice(0, -1).join(', ')} and ${all.at(-1) ?? ''}`;
 }
 

@@ -2081,6 +2081,7 @@ export class SentenceGate {
       said: this.#saidSoFar(),
       before: this.#raw.slice(0, this.#cursor),
       today: this.#options.today,
+      spoken: this.#options.spoken === true,
     });
     if (read.cut !== null && !protectedLine)
       return out(read.cut, !['empty', 'said', 'step_line', 'flattery'].includes(read.cut));
@@ -2402,7 +2403,7 @@ export class SentenceGate {
     };
     const lead = this.#leadShown ? '' : leadText(guidance, channel);
     for (const text of missingOf([lead, this.#releasedText].join(' ').trim(), guidance, channel)) add(text);
-    add(sayStep(withFitted(guidance, this.#step.fitted), channel, this.#options.today));
+    add(sayStep(withFitted(guidance, this.#step.fitted, this.#options.today), channel, this.#options.today));
   }
 
   /** Releases a whole text of the server's, or a held question, after what was released. */

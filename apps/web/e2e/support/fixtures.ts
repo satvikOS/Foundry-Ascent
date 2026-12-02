@@ -567,3 +567,153 @@ export async function expectPlainMentorName(
     [],
   );
 }
+
+/*
+ * Diagrams and scrolling blocks in replies (components/ui/mermaid, components/ui/overflow-region), shared by the
+ * specs that draw one (diagram.spec.ts, position-card.spec.ts).
+ */
+
+/** The WCAG contrast ratio of two computed colours ("rgb(r, g, b)"). */
+export function contrastRatio(a: string, b: string): number {
+  const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  const luminance = (css: string) => {
+    const [r = 0, g = 0, bl = 0] = channels(css).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * The diagram's ink, lines and boxes are the theme's tokens, and its labels read at AA on their boxes. Read until they
+ * settle: right after a theme switch Chromium can report an SVG's light-dark() colours from before it for a moment
+ * (it paints the new ones). The box read is a plain step's: the node tagged `fa-here` (components/ui/mermaid, the
+ * stage they are on) is marked on purpose (globals.css) and is not the node token; a round node of a model's own is
+ * a plain step.
+ */
+export async function expectThemedDiagram(image: Locator, scheme: 'light' | 'dark'): Promise<void> {
+  const read = () =>
+    image.evaluate((element) => {
+      const css = (node: Element | null, property: string) =>
+        node ? getComputedStyle(node).getPropertyValue(property) : '';
+      // A token as the browser resolves it (light-dark() included), each on an element of its own.
+      const token = (name: string) => {
+        const probe = document.createElement('div');
+        document.body.append(probe);
+        probe.style.setProperty('background-color', `var(${name})`);
+        const value = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return value;
+      };
+      const rects = [...element.querySelectorAll('.node rect.label-container')];
+      const plain =
+        rects.find((rect) => !rect.closest('.node')?.classList.contains('fa-here')) ?? rects[0] ?? null;
+      return {
+        tokens: { ink: token('--foreground'), node: token('--surface-2'), line: token('--muted-foreground') },
+        text: css(
+          plain?.closest('.node')?.querySelector('text') ?? element.querySelector('.node text'),
+          'fill',
+        ),
+        box: css(plain, 'fill'),
+        link: css(element.querySelector('.flowchart-link'), 'stroke'),
+      };
+    });
+  let colours = await read();
+  await expect
+    .poll(
+      async () => {
+        colours = await read();
+        return {
+          text: colours.text === colours.tokens.ink,
+          box: colours.box === colours.tokens.node,
+          link: colours.link === colours.tokens.line,
+        };
+      },
+      { message: `${scheme}: the diagram's colours are the theme's tokens`, timeout: 5_000 },
+    )
+    .toEqual({ text: true, box: true, link: true });
+  const ratio = contrastRatio(colours.text, colours.box);
+  expect(ratio, `${scheme}: label contrast on its box`).toBeGreaterThanOrEqual(4.5);
+}
+
+/** A button put just before `block` and focused, so the next Tab starts from there; fails if it cannot take focus. */
+async function focusBefore(block: Locator): Promise<void> {
+  const focused = await block.evaluate((element) => {
+    const before = document.createElement('button');
+    before.textContent = 'before';
+    before.dataset.testProbe = 'before';
+    element.before(before);
+    before.focus();
+    return document.activeElement === before;
+  });
+  expect(focused, 'the probe put before the block took focus (else no Tab starts from there)').toBe(true);
+}
+
+/** Where focus is, read against `block`: inside it, after it in the document, on the probe, or nowhere (the body). */
+interface FocusReading {
+  readonly inside: boolean;
+  readonly follows: boolean;
+  readonly onProbe: boolean;
+  readonly onBody: boolean;
+  /** The focused element, for the failure message. */
+  readonly at: string | null;
+}
+
+async function focusAgainst(block: Locator): Promise<FocusReading> {
+  return block.evaluate((element) => {
+    const active = document.activeElement;
+    const inside = active !== null && (active === element || element.contains(active));
+    const name = (node: Element) =>
+      `${node.localName}${node.getAttribute('aria-label') ? `[${node.getAttribute('aria-label') ?? ''}]` : ''}${
+        node.textContent.trim() ? ` "${node.textContent.trim().slice(0, 40)}"` : ''
+      }`;
+    return {
+      inside,
+      follows:
+        active !== null &&
+        !inside &&
+        (element.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      onProbe: active?.getAttribute('data-test-probe') === 'before',
+      onBody: active === document.body,
+      at: active ? name(active) : null,
+    };
+  });
+}
+
+async function removeProbe(page: Page): Promise<void> {
+  await page.locator('[data-test-probe="before"]').evaluate((element) => {
+    element.remove();
+  });
+}
+
+/** Tab from just before `region` lands on it, and the next Tab leaves it: the keyboard can reach it and is never kept. */
+export async function expectTabsThrough(page: Page, region: Locator): Promise<void> {
+  await focusBefore(region);
+  await page.keyboard.press('Tab');
+  await expect(region).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
+  await expect(region).not.toBeFocused();
+  const stillInside = await region.evaluate((element) => element.contains(document.activeElement));
+  expect(stillInside, 'focus left the region').toBe(false);
+  await removeProbe(page);
+}
+
+/**
+ * Tab from just before `block` passes over it: a block that fits its column adds no tab stop, so one Tab from the
+ * probe lands on an element after the block in the document, neither on the block, inside it, still on the probe, nor
+ * nowhere (focus lost to the body also "does not land inside").
+ */
+export async function expectTabSkips(page: Page, block: Locator): Promise<void> {
+  await focusBefore(block);
+  await page.keyboard.press('Tab');
+  const landed = await focusAgainst(block);
+  expect(
+    landed,
+    `a block that fits its column is not a tab stop: one Tab from before it lands after it (focus is at ${landed.at ?? 'nothing'})`,
+  ).toEqual({ inside: false, follows: true, onProbe: false, onBody: false, at: landed.at });
+  await removeProbe(page);
+}

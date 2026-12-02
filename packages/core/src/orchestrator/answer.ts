@@ -555,7 +555,8 @@ export async function answerTurn(raw: AnswerSpec): Promise<AnswerOutcome> {
       fitted = gate.step?.fitted ?? null;
     }
   }
-  const stands = guidance === null ? null : withFitted(guidance, fitted);
+  // With today: a fitted day that has passed is nobody's deadline (the step's own day stands in for it).
+  const stands = guidance === null ? null : withFitted(guidance, fitted, today);
   const options: Parameters<typeof validateCoachResponse>[1] = {
     evidenceKeys,
     preRisk: risk,

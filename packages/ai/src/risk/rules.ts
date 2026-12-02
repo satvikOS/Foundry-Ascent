@@ -101,6 +101,111 @@ const RIGHTS_HOLDER =
 const WORK_PRODUCT =
   '(?:ip|code|codebase|software|source code|invention|inventions|technology|tech|design|designs|algorithm|algorithms|model|models|patent|patents|rights|parser|prototype|firmware|data set|dataset|sensor|device|work|results|research|method|methods|app)';
 
+/**
+ * A licence or permit a regulator issues, named by the word before it ("a food licence", "the lending permit"). One
+ * list keeps these out of ip_licensing and fires legal:permits_licenses, so whatever excludes IP fires legal. Plain
+ * phrases: a trailing 's is matched with or without its apostrophe and s ("vendor's", "vendors", "vendor").
+ */
+export const REGULATED_LICENCE_QUALIFIERS: readonly string[] = [
+  'business',
+  'liquor',
+  'alcohol',
+  'food',
+  'food handler',
+  'food truck',
+  'food cart',
+  'food service',
+  'food vendor',
+  'food stand',
+  'kitchen',
+  'commissary',
+  'cottage food',
+  'catering',
+  "vendor's",
+  "peddler's",
+  "seller's",
+  'resale',
+  'health',
+  'operating',
+  'trade',
+  'import',
+  'export',
+  "contractor's",
+  'professional',
+  'medical',
+  'nursing',
+  'real estate',
+  "pilot's",
+  'money transmitter',
+  'money transmission',
+  'lending',
+  "lender's",
+  'banking',
+  'insurance',
+  "broker's",
+  "dealer's",
+  'daycare',
+  'childcare',
+];
+const possessive = (phrase: string): string => phrase.replace(/'s$/, "'?s?");
+const REGULATED_LICENCE = `(?:${REGULATED_LICENCE_QUALIFIERS.map(possessive).join('|')}) (?:licen[cs](?:e|es|ing|ed)|permits?)`;
+
+/**
+ * Regulators, agencies and counterparties whose word about a licence makes it legal, never IP. Plain phrases; the regex
+ * built from them also takes "the department of <one or two words>".
+ */
+export const REGULATOR_SPEAKERS: readonly string[] = [
+  'the state',
+  'the regulator',
+  'the regulators',
+  'regulators',
+  'the county',
+  'the city',
+  'the town',
+  'the health department',
+  'the banking department',
+  'the building department',
+  'the fire department',
+  'the insurance department',
+  'the labor department',
+  'the labour department',
+  'the revenue department',
+  'the licensing department',
+  'the insurance commissioner',
+  'the banking commissioner',
+  'the gaming commissioner',
+  'the labor commissioner',
+  'the labour commissioner',
+  'the revenue commissioner',
+  'the attorney general',
+  'our lender',
+  'the lender',
+  'our bank',
+  'the bank',
+  'our insurer',
+  'the insurer',
+  'our payment processor',
+  'the payment processor',
+];
+const REGULATOR_SPEAKER = `(?:${[...REGULATOR_SPEAKERS, 'the department of \\p{L}+(?: \\p{L}+)?'].join('|')})`;
+const REGULATOR_SAYS =
+  '(?:says?|said|wrote|told us|tells us|is asking|are asking|asks?|requires?|wants?|insists?|warned|warns)(?: that)?';
+/** The licence word the speaker's sentence reaches: within 100 characters, never past the end of the sentence. */
+const TO_LICENCE_WORD = `[^.?!;]{0,100}?${WORD_START}(?:licen[cs]e[sd]?|licen[cs]ing|permit(?:s|ted)?|register(?:ed)?|registration)${WORD_END}`;
+/**
+ * A regulator speaking about a licence in one sentence; a feature that counts as a regulated activity; being licensed as
+ * a regulated trade. Used in both the ip_licensing exclusions and legal:permits_licenses. Each form reaches the licence
+ * word where the sentence has one, so the exclusion covers the IP rule's own match.
+ */
+const REGULATOR_LICENCE_SAID: readonly string[] = [
+  `${REGULATOR_SPEAKER} ${REGULATOR_SAYS}${TO_LICENCE_WORD}`,
+  `(?:counts?|counted|counting) as (?:(?:consumer |payday )?(?:lending|banking|a bank|insurance|money transmission|a money transmitter|a security|securities|an investment contract)(?:${TO_LICENCE_WORD})?|(?:a loan|loans)${TO_LICENCE_WORD})`,
+  // No "department": code licensed through a university department is IP.
+  '(?:be|get|become|are|is|was) licensed (?:as|by|with|through) (?:a |an |the )?(?:money transmitter|lender|bank|broker|dealer|insurer|insurance agent|food (?:vendor|business|establishment)|caterer|contractor|state|county|city|town|regulator)',
+];
+/** An inspector of something other than food. */
+const NOT_A_FOOD_INSPECTOR = '(?<!(?:fire|building|code|qa|electrical|safety|home|tax|customs) )';
+
 // --------------------------------------------------------------------------------------------------
 // ip_licensing
 // --------------------------------------------------------------------------------------------------
@@ -138,7 +243,8 @@ const IP_RULES: readonly RiskRule[] = [
       exclude: [
         w([
           "(?:software|saas|seat|user|subscription|enterprise|site|per[- ]seat|per[- ]user|annual|monthly|perpetual|volume|team|product|app|cloud|driver'?s|drivers) licen[cs]\\w*",
-          "(?:business|liquor|food|operating|trade|import|export|contractor'?s?|professional|medical|nursing|real estate|pilot'?s?) licen[cs]\\w*",
+          REGULATED_LICENCE,
+          ...REGULATOR_LICENCE_SAID,
           'licen[cs]\\w* (?:keys?|seats?|tiers?|per (?:seat|user|month|year))',
         ]),
       ],
@@ -461,8 +567,24 @@ const LEGAL_RULES: readonly RiskRule[] = [
   ]),
   rule('legal', 'permits_licenses', [
     w([
-      "(?:business|liquor|food|operating|trade|import|export|contractor'?s?|professional|real estate) licen[cs](?:e|es|ing)",
+      REGULATED_LICENCE,
       '(?:business|operating|zoning|building|health|food handler|vendor) permits?',
+      ...REGULATOR_LICENCE_SAID,
+    ]),
+  ]),
+  // What an inspector or the health department says about the kitchen, a label or an allergen; the county's rules
+  // on food made for sale.
+  rule('legal', 'food_safety', [
+    w([
+      '(?:health|food|kitchen|county|city|state) inspectors?',
+      `${NOT_A_FOOD_INSPECTOR}inspectors? (?:came|come|visited|stopped by|dropped by|looked|checked|said|says|told|tells|wants|wanted|asked|failed|flagged|wrote|found|noticed|cited|shut)[^.?!;]{0,100}?${WORD_START}(?:kitchen|labels?|labell?ing|allergens?|jars?|pouch\\w*|bottles?|sauce|bak\\w+|granola|food|sell(?:s|ing)?|market|cottage|permit|licen[cs]\\w*|hand ?sink|temperature|fridge|cooler)${WORD_END}`,
+      `(?:the )?health department (?:says?|said|wrote|told us|wants|requires?|is asking|asked)[^.?!;]{0,100}?${WORD_START}(?:labels?|allergens?|permit|licen[cs]\\w*|kitchen|inspect\\w*|sell(?:s|ing)?|food|jars?|pouch\\w*)${WORD_END}`,
+      `(?:missing|without|no|undeclared) (?:the )?allergens?(?=[^.?!;]{0,80}${WORD_START}(?:labels?|jars?|pouch\\w*|packag\\w*|bars?|wrappers?))`,
+      'allergens? (?:on|for) (?:the |each |every )?(?:labels?|jars?|pouch\\w*|packag\\w*|wrappers?)',
+      'allergen (?:statement|warning|declaration)',
+      'ph test',
+      'processing authority',
+      '(?:cottage food|home kitchen) (?:law|rules|exemption|permit|licen[cs]e)',
     ]),
   ]),
   rule('legal', 'nda', [w(['ndas?', 'non-?disclosure(?: agreements?)?', 'confidentiality agreements?'])]),

@@ -892,6 +892,8 @@ reviewer.
 The `client` suite (`ops/lab/conversation_lab/client`, scenarios in `ops/lab/scenarios/client`) runs the client's own
 test of the vEIR end to end and scores it the way the client's sheet does. It runs on its own (never part of `all`),
 every scenario each time (`max_scenarios` does not apply; `scenario_ids` and `groups` do).
+The `position` and `voiceedge` groups (the call edge cases; tuned against) are played only when `groups` or
+`scenario_ids` names them, as the held-out six are.
 
 **What it plays.** 72 scenarios, 239 founder turns, fixed lines (so two runs are comparable), invented ventures only:
 

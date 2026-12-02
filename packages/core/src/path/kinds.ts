@@ -1,7 +1,16 @@
 import { inDistress, inRole, socialTurnOf, wrapUpOf } from '@foundry/ai';
 
 import { daySaid } from './dates.js';
-import { countsIn, contentStems, plain, sentences, subjectStems } from './words.js';
+import {
+  countsIn,
+  contentStems,
+  FUNCTION_WORDS,
+  plain,
+  sentences,
+  singular,
+  subjectStems,
+  VENTURE_WORDS,
+} from './words.js';
 
 /**
  * What kind of message the founder sent, read from its words by rule (never by a model): a social turn, a question
@@ -190,7 +199,7 @@ const OVERVIEW: readonly RegExp[] = [
   /\bwhat (?:is|are|comes?|would be) (?:(?:the|my|our|your) )?(?:next|first|following|right|best) (?:step|thing|move|action|task|priorit)/,
   /\bwhat (?:(?:is|come|comes) )?next(?: (?:for|on|with) (?:me|us|my|our|the)\b.*)?\s*[?.!]*$|\bnext steps?\s*[?.!]*$/,
   /\bwhere (?:do|should|would|can) (?:i|we) (?:start|begin|go from here)\b|\bhow (?:do|should|can) (?:i|we) (?:start|begin|get started)\s*[?.!]*$/,
-  /\bwhere (?:am i|are we|do i stand|do we stand)\b(?: (?:at|now|on|in|with) ?(?:this|the|my|our)?)?/,
+  /\bwhere (?:am i|are we|do i stand|do we stand|do things stand|does (?:it|this) stand)\b(?: (?:at|now|on|in|with) ?(?:this|the|my|our|us)?)?/,
   /\b(?:give|show|make|build|create|write|draft|need|want) (?:me |us )?(?:a |an |the |my |our )?(?:clear |simple |proper |rigid |concrete |step by step |full |overall )*(?:plan|road ?map|action plan|checklist|to ?do list|path|game plan|next steps)\s*(?:please|for (?:me|us|my (?:venture|startup|idea|business)|the (?:week|month|semester))|to follow)?\s*[?.!]*$/,
   /\b(?:do not know|am not sure|not sure|have no idea|no idea|idk) (?:where to (?:start|begin)|what to do(?: next| now| first)?)\b/,
   /\bwhat did you (?:tell|ask|want) (?:me|us) to do\b/,
@@ -471,9 +480,365 @@ export function asksWhatTold(text: string): boolean {
 const MESSAGE_ASKED =
   /\b(?:write|draft|give|send|show|make|compose|type)(?: me| us)?(?: out)? (?:the|a|an|that|my|this|some)(?: (?:short|first|cold|quick|exact|actual|whole|good|simple))* (?:message|e-?mail|text|note|dm|script|invitation|invite|post|lines?)\b|\bwhat (?:do|should|would) (?:i|we) (?:write|say|text|send)(?: to)? (?:them|him|her|to them|people|someone|that person)\b|\bwhat (?:should|would) the (?:message|e-?mail|text|note) (?:say|be)\b/;
 
-/** They ask for the message to send, written out. */
-export function asksMessage(text: string): boolean {
-  return sentences(text).some((s) => MESSAGE_ASKED.test(s));
+/** They ask for the message to send, written out, or for the words to say to someone they deal with. */
+export function asksMessage(text: string, earlier: readonly string[] = []): boolean {
+  return sentences(text).some((s) => MESSAGE_ASKED.test(s)) || asksScript(text, earlier);
+}
+
+/**
+ * "I see the owner tomorrow at seven. What exactly do I say?": what to say or write to someone they deal with. It is a
+ * script, the writer's to put in words, and pushes on nobody's ruling (a hedge was spliced into one: lab, 2026-12-01).
+ */
+const SAYS_TO =
+  /\bwhat (?:exactly |precisely )?(?:do|should|would|can|could|must) (?:i|we) (?:even |actually )?(say|tell|write|answer|reply)\b/;
+const SAYS_TO_ALL = new RegExp(SAYS_TO.source, 'g');
+/** A body they write to, by what it is ("the council", "the office", "the station master"): someone's desk. */
+const BODY_WORDS = 'offices?|councils?|committees?|schools?|masters?|clubs?|banks?|boards?';
+/** Someone they deal with, by what they are to them; never themselves or the people at large. */
+const PERSON_NOUNS =
+  'owners?|buyers?|clients?|customers?|suppliers?|vendors?|landlords?|tenants?|professors?|lecturers?|teachers?|investors?|lenders?|bankers?|insurers?|accountants?|managers?|boss|directors?|deans?|advis[eo]rs?|mentors?|partners?|co-?founders?|agents?|reps?';
+/** Someone they deal with, by a pronoun: the one written to only when it stands alone ("tell them", "say to her"). */
+const PRONOUNS = 'them|him|her|he|she|they';
+const PERSON_WORDS = `${PERSON_NOUNS}|${PRONOUNS}`;
+/**
+ * Someone, or a body, as the object of the ask ("tell the council"): a body word counts in that slot alone, never
+ * around a bare ask ("The bank transfer bounced. What do I say?" is to nobody; a body word anywhere made it a script
+ * and dropped a legal step's hedge, round 3).
+ */
+const SOMEONE_WORDS = `${PERSON_NOUNS}|${BODY_WORDS}`;
+const SOMEONE = new RegExp(`\\b(?:${PERSON_WORDS})\\b`);
+/** A meeting has a counterpart: "the meeting is tomorrow at seven" names one as surely as "the owner" does. */
+const A_MEETING =
+  /\bthe (?:meeting|call|visit|interview|appointment|demo|pitch|hearing) (?:is|was|starts|begins|got moved|is set)\b|\bwhen (?:i|we) (?:see|meet|visit|call|ring) (?:them|him|her)\b/;
+/**
+ * A capitalised word that opens a sentence and is nobody's name ("It is urgent", "Tomorrow is the deadline"): what the
+ * name patterns below never take as one.
+ */
+const OPENERS: ReadonlySet<string> = new Set(
+  (
+    'it this that there here nobody everyone everybody someone somebody anyone anybody everything nothing something ' +
+    'anything we they he she you i the a an my our his her their its your please ok okay so and but now then yes no ' +
+    'today tomorrow tonight yesterday monday tuesday wednesday thursday friday saturday sunday january february march ' +
+    'april may june july august september october november december what who how when where why which also maybe well ' +
+    'sorry thanks thank hi hello hey one two three four five six seven eight nine ten first second last next all both ' +
+    'each every some any none if after before since until because while still just only even not never ever already ' +
+    'is are was were has have had do does did can could should would will might must people'
+  ).split(' '),
+);
+/**
+ * A sentence-opening adverb, conjunction, auxiliary or greeting before a name ("Yesterday Marisol said no", "Only
+ * Dmitri was there"): stripped from a candidate before it is read, so a name counts in either word order (it was
+ * rejected by the opener in front of it, round 3). Never a determiner or a pronoun: "The Rent is due" stays nobody.
+ */
+const STRIPPED_OPENERS: ReadonlySet<string> = new Set(
+  (
+    'yesterday today tomorrow tonight then now so and but or yes no ok okay well also maybe later earlier first last ' +
+    'next finally only even just still already if when after before since until because while unless once please ' +
+    'sorry thanks thank hi hello hey what who how where why which is are was were has have had do does did can could ' +
+    'should would will might must not never ever monday tuesday wednesday thursday friday saturday sunday january ' +
+    'february march april may june july august september october november december'
+  ).split(' '),
+);
+/** One to four capitalised words: no person or company needs more, and the engine does bounded work per start. */
+const NAME_WORDS = '[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+){0,3}';
+/** A capitalised word after what they are to them ("to Priya", "meet Tomas"). */
+const NAME_AFTER = new RegExp(
+  `\\b(?:to|for|with|at|from|see|meet|meeting|tell|ask|call|email|text) (${NAME_WORDS})\\b`,
+  'gu',
+);
+/** A capitalised word before what they did ("Priya said", "Elmgate Residences booked"): a name wherever it stands. */
+const NAME_ACTS = new RegExp(
+  `\\b(${NAME_WORDS}) (?:said|says|asked|asks|wants|told|tells|offered|replied|answered|ordered|booked|wrote|called|emailed|texted|paid)\\b`,
+  'gu',
+);
+/**
+ * A capitalised word before what it is or has ("Kestrel Bakery has the keys", "I think Priya is away"): a name, unless it
+ * is one word opening a sentence, where any noun is capitalised ("Rent is due", "Parking is the problem": a deny-list of
+ * openers took 22 of 25 common nouns for a person, round 2).
+ */
+const NAME_IS = new RegExp(`\\b(${NAME_WORDS}) (?:is|are|was|were|has|have|went)\\b`, 'gu');
+/**
+ * The text at `at` opens a sentence: nothing before it but space, quotes or a bracket, back to the start or to a
+ * sentence's end (a bracket opens one too: "(Parking is worse)").
+ */
+function opensSentence(text: string, at: number): boolean {
+  for (let i = at - 1; i >= 0; i -= 1) {
+    const ch = text.charAt(i);
+    if (ch === '(' || /[.!?;:\n]/u.test(ch)) return true;
+    if (!/[\s"'“‘]/u.test(ch)) return false;
+  }
+  return true;
+}
+/** A candidate without the sentence openers in front of its name ("Yesterday Marisol" is Marisol); never emptied. */
+function unopened(candidate: string): string {
+  const words = candidate.split(' ');
+  let from = 0;
+  while (from < words.length - 1 && STRIPPED_OPENERS.has(words[from]?.toLowerCase() ?? '')) from += 1;
+  return words.slice(from).join(' ');
+}
+/** Whether a capitalised candidate is a name: no opener, no function word, no word every venture uses. */
+function isAName(candidate: string): boolean {
+  const first = candidate.split(' ')[0]?.toLowerCase() ?? '';
+  return (
+    first !== '' &&
+    !OPENERS.has(first) &&
+    !FUNCTION_WORDS.has(singular(first)) &&
+    !VENTURE_WORDS.has(singular(first))
+  );
+}
+/** Someone by their name, in the text as typed (capitals kept). */
+function namedIn(text: string): boolean {
+  for (const re of [NAME_AFTER, NAME_ACTS])
+    for (const m of text.matchAll(re)) if (isAName(unopened(m[1] ?? ''))) return true;
+  for (const m of text.matchAll(NAME_IS)) {
+    const found = m[1] ?? '';
+    const name = unopened(found);
+    if (!isAName(name)) continue;
+    // Two capitalised words are a name anywhere; one is a name only inside a sentence (after an opener is inside it).
+    if (name.includes(' ') || !opensSentence(text, m.index + found.length - name.length)) return true;
+  }
+  return false;
+}
+/** Whether the message names someone they deal with: by what they are to them, by a pronoun, or by name. */
+const namesSomeone = (text: string): boolean => SOMEONE.test(plain(text)) || namedIn(text);
+/** The sentences of `text` as typed, split as {@link sentences} splits them. */
+const rawSentences = (text: string): string[] =>
+  text
+    .split(/(?<=[.?!;])(?<!\b[ap]\.m\.)(?<!\b(?:e\.g|i\.e|vs|approx)\.)\s+|\n/iu)
+    .map((s) => s.trim())
+    .filter((s) => /[\p{L}\p{N}]/u.test(s));
+/** A document is written on or in, never to: what goes on it is a script to nobody. */
+const ON_A_DOCUMENT =
+  /^(?:on|in|for|into|onto|across|under) (?:the |my |our |a |an |this |that |your )?(?:[\w-]+ ){0,3}?(?:page|plan|canvas|sheet|card|one-?pager|site|website|deck|slides?|form|post|proposal|application|brief|flyer|poster|banner|sign|label|menu|profile|bio|survey|questionnaire|doc|document|report|essay|thesis|newsletter|blog|listing|caption|headline|tagline|ad|advert|cv|resume)\b/;
+/**
+ * Words that begin the next phrase, so the word before them is the head of the one before ("to the head chef about
+ * Monday" is to the chef; "to the office manager" is to the manager, not the office: a head bound on its left alone
+ * took it for the office, round 3): prepositions, conjunctions, determiners, pronouns, auxiliaries and question words.
+ */
+const CLOSED_WORDS =
+  'about|for|on|re|regarding|to|with|that|this|these|those|and|but|or|nor|yet|in|by|at|from|of|into|onto|over|under|via|during|before|after|since|until|while|because|unless|once|than|as|if|when|whenever|where|who|whom|whose|which|what|why|how|the|a|an|my|our|your|his|her|their|its|some|something|one|it|we|i|you|they|he|she|me|us|them|him|is|are|was|were|be|been|has|have|had|will|would|can|could|should|may|might|must|do|does|did|though|although|whether|like|unlike|except|without|within|across|along|around|through|towards?|upon|against|among|between|per|versus|vs';
+/** Adverbs that end a phrase as surely ("to the owner again", "to the office today"), but may stand inside one. */
+const NEXT_WORDS =
+  'please|now|today|tomorrow|tonight|yesterday|short|again|first|back|asking|saying|not|never|also|just|only|even|still|too|very|really|quite|instead|anyway|there|here|then|soon|later|early|late|out|up|down|off|away';
+/** The head ends its noun phrase: nothing follows, or a mark, or a word that begins the next phrase. */
+const PHRASE_END = `(?=\\s*(?:$|[,.;:!?)\\-–—"\\n]|(?:${CLOSED_WORDS}|${NEXT_WORDS})\\b))`;
+/** A word inside a noun phrase: never one that begins the next. */
+const PHRASE_WORD = `(?!(?:${CLOSED_WORDS})\\b)[\\w-]+`;
+/**
+ * Heads of a recipient slot that are nobody: the message itself, a pronoun, a thing sent or told, an event, a time or
+ * an object ("for the meeting", "send the invoice", "tell the truth", "to that offer", "to the point").
+ */
+const NOT_A_RECIPIENT: ReadonlySet<string> = new Set(
+  (
+    'email e-mail mail message text note letter draft template dm script invitation invite post line reply response ' +
+    'me us you it them him her myself ourselves yourself one same rest following above below attached ' +
+    'time moment while record sake reason way point end top bottom left right side front middle whole lot bit part ' +
+    'thing stuff truth story difference tale joke change chance tune meeting call visit interview appointment demo ' +
+    'pitch hearing event slot trip session class lesson talk chat follow-up intro reminder apology week weekend month ' +
+    'year morning afternoon evening night hour minute deadline date day invoice key lease room split refund order ' +
+    'booking delivery payment deposit rent quote bill receipt permit licence license visa contract agreement form ' +
+    'survey launch opening show fair stall page ad flyer poster newsletter list spreadsheet file doc document link ' +
+    'photo video report summary update news offer discount price cost fee number address detail info information ' +
+    'question idea plan problem issue matter case situation'
+  )
+    .split(' ')
+    .map(singular),
+);
+/** People every venture speaks of, who are still someone to write to in the slot ("to the students"). */
+const PEOPLE_HEADS: ReadonlySet<string> = new Set([
+  'student',
+  'user',
+  'team',
+  'founder',
+  'cofounder',
+  'engineer',
+  'consultant',
+  'agency',
+]);
+/** Whether the head of a recipient slot is somebody: no object, no function word, no opener, no word of any venture. */
+function aRecipient(head: string, ofAVenture: boolean): boolean {
+  const word = singular(head.toLowerCase());
+  return (
+    word !== '' &&
+    !NOT_A_RECIPIENT.has(word) &&
+    !FUNCTION_WORDS.has(word) &&
+    !OPENERS.has(head.toLowerCase()) &&
+    (!ofAVenture || PEOPLE_HEADS.has(word) || !VENTURE_WORDS.has(word))
+  );
+}
+/**
+ * The one written or spoken to, as the object of the ask: "to the owner", "tell the landlord", "back to her". A pronoun
+ * stands alone there: in "to the price they quoted" it opens a clause, and the price is nobody.
+ */
+const TO_SOMEONE = new RegExp(
+  `^(?:back |out )?(?:to |with )?(?:(?:the |my |our |a |an |this |that |your |each )?(?:${PHRASE_WORD} ){0,2}?(?:${SOMEONE_WORDS})|${PRONOUNS})\\b`,
+);
+/**
+ * Anyone written or spoken to, as the object of "to"/"with" with a determiner ("to the council", "with the station
+ * master", "to my old boss"): a document is written on, never to, and a closed list of who they deal with missed the
+ * council and the station master (round 2). A determiner keeps out "to get the permit", "to myself" and "to people";
+ * the head is read ("to that offer", "to the point" are to nobody: any determiner and noun stood for someone, round 3).
+ */
+const TO_ANYONE = new RegExp(
+  `^(?:back |out )?(?:to|with) (?:the|my|our|your|this|that|his|her|their) (?:${PHRASE_WORD} ){0,2}?(${PHRASE_WORD})${PHRASE_END}`,
+);
+/** Anyone told, as the direct object of "tell" with a determiner ("tell the lock keeper", "tell my old tutor"). */
+const TOLD_ANYONE = new RegExp(
+  `^(?:the|my|our|your|this|that|his|her|their|a|an) (?:${PHRASE_WORD} ){0,2}?(${PHRASE_WORD})${PHRASE_END}`,
+);
+/** The ask names an addressee ("to …", "tell people"), so nobody else in the message is the one. */
+const AN_ADDRESSEE = /^(?:back |out )?(?:to|with) \w|^(?:the |my |our |a |an |this |that |your |each )?[a-z]/;
+/** The ask names no one in it: what follows is nothing, a time, a place or a clause ("when he asks"). */
+const BARE =
+  /^(?:$|[?.!,;:]|then\b|now\b|there\b|here\b|tomorrow\b|today\b|tonight\b|first\b|exactly\b|next\b|instead\b|at\b|on\b|in\b|during\b|when\b|if\b|so\b|about\b|without\b|before\b|after\b|once\b|while\b|and\b|or\b|but\b|that\b)/;
+/** A name as the object of the ask, in the sentence as typed ("write to Priya", "tell Tomas"). */
+const SAYS_TO_NAME = new RegExp(
+  `\\b(?:say|tell|write|answer|reply)(?: back| out)?(?: to| with)? (?:the |my |our )?(${NAME_WORDS})`,
+  'u',
+);
+/**
+ * Whether a sentence asks what to say or write to someone: the someone is the object of the ask ("write to the
+ * professor", "tell them"), or the ask names nobody ("what exactly do I say?") and a counterpart is named around it.
+ */
+function scriptIn(raw: string, context: () => boolean): boolean {
+  const said = plain(raw);
+  const m = SAYS_TO.exec(said);
+  if (m === null) return false;
+  const after = said.slice(m.index + m[0].length).trim();
+  if (ON_A_DOCUMENT.test(after)) return false;
+  if (TO_SOMEONE.test(after)) return true;
+  const anyone = TO_ANYONE.exec(after)?.[1] ?? (m[1] === 'tell' ? TOLD_ANYONE.exec(after)?.[1] : undefined);
+  if (anyone !== undefined && aRecipient(anyone, false)) return true;
+  const name = SAYS_TO_NAME.exec(raw)?.[1];
+  if (name !== undefined && isAName(name)) return true;
+  if (!BARE.test(after) && (m[1] === 'tell' || AN_ADDRESSEE.test(after))) return false;
+  return context();
+}
+/**
+ * They ask what to say, tell or write to someone they deal with: named as the object of the ask, or, where the ask names
+ * nobody, around it (this message, or the two before: "The meeting is tomorrow at seven. What exactly do I say?").
+ */
+export function asksScript(text: string, earlier: readonly string[] = []): boolean {
+  const context = (): boolean =>
+    namesSomeone(text) || A_MEETING.test(plain(text)) || earlier.slice(-2).some(namesSomeone);
+  return rawSentences(text).some((s) => scriptIn(s, context));
+}
+/** A medium the words go in: asked for one, the script is a message to write, else words to say. */
+const IN_WRITING =
+  /\b(?:write|writing|written|e-?mails?|texts?|messages?|notes?|dms?|letters?|posts?|send)\b/;
+/**
+ * They ask what to say to someone in person or on the phone: the writer's words, which no template is a script for. A
+ * medium is read in the sentence that asks, never in the rest ("What do I tell the landlord tomorrow? I will send him
+ * the notes after." is spoken words).
+ */
+export function asksWordsToSay(text: string, earlier: readonly string[] = []): boolean {
+  if (!asksScript(text, earlier)) return false;
+  const own = sentences(text);
+  return !own.some((s) => SAYS_TO.test(s) && IN_WRITING.test(s)) && !own.some((s) => MESSAGE_ASKED.test(s));
+}
+
+/**
+ * Who a template is written to, from its title ("Email to the International Services Office", "Email to UR Ventures");
+ * null: it is to nobody in particular ("Message to ask for 15 minutes", "Cold email").
+ */
+const ADDRESSED =
+  /^(?:[Ee]-?mail|[Nn]ote|[Mm]essage|[Tt]ext|[Ll]etter) (?:(?:to|for) (?=the |[A-Z])|the )(.+)$/u;
+export function addresseeOf(title: string): string | null {
+  return ADDRESSED.exec(title.trim())?.[1] ?? null;
+}
+/** Words of an addressee that say nothing of who it is. */
+const ADDRESS_WORDS: ReadonlySet<string> = new Set(['email', 'e-mail', 'mail', 'office', 'the']);
+/** Someone to write to, named by what they are to them; "them" binds to a company or a person named a message earlier. */
+const A_RECIPIENT =
+  /\b(?:owners?|buyers?|clients?|customers?|suppliers?|vendors?|landlords?|tenants?|professors?|investors?|lenders?|insurers?|managers?|directors?|deans?|compan(?:y|ies)|firms?|shops?|stores?|brands?|distributors?)\b/;
+const THEM = /\b(?:them|him|her)\b/;
+/** A body in the recipient slot ("to the council", "email the office"): elsewhere it is a place, not who it is to. */
+const A_BODY_WRITTEN_TO = new RegExp(
+  `\\b(?:to|for|tell|e-?mail|write|message|text|send|ask|call|ring) (?:the |my |our |a |an |this |that |your )?(?:[\\w-]+ ){0,2}?(?:${BODY_WORDS})\\b`,
+);
+/**
+ * Anyone in the recipient slot: after to/for/send/tell, a determiner, up to two words and the head noun that ends the
+ * phrase ("to the accountant", "for my mentor", "send the porter the note", "tell the caretaker we start at nine"). A
+ * closed list of who they deal with handed the step's letter to anyone outside it (round 3). Never after write/email/
+ * message/text alone ("write the email" is the message, "for me" has no determiner, "for our venture" is nobody).
+ */
+const ANYONE_WRITTEN_TO = new RegExp(
+  `\\b(?:to|for|send|tell) (?:the|my|our|a|an|this|that|your|his|her|their) (?:${PHRASE_WORD} ){0,2}?(${PHRASE_WORD})${PHRASE_END}`,
+  'gu',
+);
+function anyoneWrittenTo(said: string): boolean {
+  for (const m of said.matchAll(ANYONE_WRITTEN_TO)) if (aRecipient(m[1] ?? '', true)) return true;
+  return false;
+}
+/** Whether the message names a recipient for what they ask to have written. */
+export function namesRecipient(message: string, earlier: readonly string[]): boolean {
+  const named = (text: string): boolean => {
+    const said = plain(text);
+    return A_RECIPIENT.test(said) || A_BODY_WRITTEN_TO.test(said) || anyoneWrittenTo(said) || namedIn(text);
+  };
+  if (named(message)) return true;
+  return THEM.test(plain(message)) && earlier.slice(-2).some(named);
+}
+const escaped = (word: string): string => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A word with its first letter in either case, for a pattern on text as typed ("office", "Office"). */
+const anyCase = (word: string): string =>
+  word === '' ? '' : `[${word.charAt(0).toUpperCase()}${word.charAt(0)}]${escaped(word.slice(1))}`;
+/**
+ * The step's template is a letter to someone else than the one they ask to write to: its addressee is named in neither
+ * the message nor the two before it (an office letter was handed out as the email to a silent client: lab, 2026-12-01).
+ * The addressee is named by its head noun after to/for/email/write ("the email to the office"), by a subject word of it
+ * ("the international office") or by a word of its proper name as typed ("UR Ventures"; "my venture" is not it).
+ */
+export function templateNotTheirs(title: string, message: string, earlier: readonly string[]): boolean {
+  const addressee = addresseeOf(title);
+  if (addressee === null || !namesRecipient(message, earlier)) return false;
+  return !namesAddressee(title, message, earlier);
+}
+/**
+ * Whether the message, or the two before it, names the one a template is written to (its title's addressee); false
+ * when the title is to nobody in particular, or when its addressee is named nowhere.
+ */
+export function namesAddressee(title: string, message: string, earlier: readonly string[]): boolean {
+  const addressee = addresseeOf(title);
+  if (addressee === null) return false;
+  const words = addressee.split(/\s+/u).filter((w) => w !== '');
+  const head = singular((words.at(-1) ?? '').toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ''));
+  if (head !== '') {
+    // The head noun in the recipient slot of the text as typed: after to/for, with "the" or the capitalised words of a
+    // proper name between ("to the International Services Office", "to UR Ventures", "for the office"), or after
+    // email/write the. Never "my/our <head>" ("the owner for our venture" is to the owner), and never the head noun
+    // elsewhere ("to the owner about the office" is to the owner: a head counted within three words of to/for took
+    // both for the office, round 2). The head ends the phrase ("to the office manager" is to the manager, round 3).
+    const h = anyCase(head);
+    const slot = new RegExp(
+      `\\b(?:[Tt]o|[Ff]or) (?:the |(?:the |our |my )?(?:[A-Z][\\w-]* )+)?${h}s?\\b${PHRASE_END}`,
+      'u',
+    );
+    const written = new RegExp(
+      `\\b(?:[Ee]-?mail|[Ww]rite|[Mm]essage|[Tt]ext) the (?:[A-Z][\\w-]* )*${h}s?\\b${PHRASE_END}`,
+      'u',
+    );
+    if (slot.test(message) || written.test(message)) return true;
+  }
+  const who = subjectStems(addressee).filter((w) => !ADDRESS_WORDS.has(w));
+  const proper = words
+    .filter((w) => /^\p{Lu}/u.test(w))
+    .map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}-]/gu, ''))
+    .filter((w) => w !== '' && !ADDRESS_WORDS.has(w));
+  // The head noun binds in the slot alone ("the Ventures team" is not UR Ventures); the other words of a proper name,
+  // of three letters or more ("ur" is also how some type "your"), and the name whole bind anywhere in the message or
+  // the two before it ("UR Ventures asked for a timeline. … write the email to them").
+  const names = [
+    ...proper.filter((n) => singular(n) !== head && n.length >= 3),
+    ...(proper.length > 1 ? [proper.join(' ')] : proper),
+  ];
+  const texts = [message, ...earlier.slice(-2)];
+  const said = new Set(contentStems(texts.join('\n')));
+  const typed = texts.join('\n').toLowerCase();
+  return (
+    who.some((w) => said.has(w)) ||
+    names.some((n) => new RegExp(`\\b${escaped(n).replace(/ /gu, '\\s+')}\\b`, 'u').test(typed))
+  );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -826,8 +1191,9 @@ export function namesOthers(text: string): boolean {
     )
   );
 }
-export function pushesOn(text: string, ofOthers = false): boolean {
-  const said = plain(text);
+export function pushesOn(text: string, ofOthers = false, earlier: readonly string[] = []): boolean {
+  // "I see the owner tomorrow. What exactly do I say?" asks for a script, and pushes on nothing by that.
+  const said = asksScript(text, earlier) ? plain(text).replace(SAYS_TO_ALL, ' ') : plain(text);
   // "How do I search for similar products if I don't know what they are called?": their own work, and a question of it.
   if (ofOthers && HOW_WOULD_I.test(said) && !ANOTHER_TEAM.test(said)) return false;
   return PUSHES.test(said) || (ofOthers && ASKS_OF_OTHERS.test(said));

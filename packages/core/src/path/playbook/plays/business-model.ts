@@ -1052,7 +1052,7 @@ export const BUSINESS_MODEL_PLAYS: readonly Play[] = [
     intents: ['permits-food'],
     criteria: [],
     answer:
-      'Ask before you sell, and start by reselling food made in a kitchen that already has a permit. I cannot tell you what you need, and this is orientation. Selling food to the public falls under state and county health rules. The campus has rules on selling as well. In Monroe County, a short food event needs its own permit. So make your first test a set of orders that a licensed restaurant fills. Ask the restaurant and the University first.',
+      'Ask before you sell, and if an inspector has already told you what to fix, fix that first, however many are already made. Start by reselling food made in a kitchen that already has a permit. I cannot tell you what you need, and this is orientation. Selling food to the public falls under state and county health rules. The campus has rules on selling as well. In Monroe County, a short food event needs its own permit. So make your first test a set of orders that a licensed restaurant fills. Ask the restaurant and the University first.',
     why: 'Food can make people ill, and a closed stand ends the test. A licensed partner lets you test demand while the permit question is answered.',
     steps: [
       step(
@@ -1087,9 +1087,10 @@ export const BUSINESS_MODEL_PLAYS: readonly Play[] = [
     referral: {
       category: 'legal',
       role: 'specialist',
-      who: 'Monroe County Public Health (food protection) and the University office that approves campus sales',
+      // Opens with a common noun, so "this one is for the county health department" reads right in text and aloud.
+      who: 'The county health department (food protection at Monroe County Public Health) and the University office that approves campus sales',
       bring:
-        'What you sell, where it is made, who serves it, where and when, and the licensed partner if you have one.',
+        'What you sell and what its label says now, where it is made, who serves it, where and when, and the licensed partner if you have one.',
     },
     citations: [cite('monroe-food'), cite('fda-food'), cite('sba-launch', 'Apply for licenses and permits')],
     next: ['contracts-and-insurance', 'real-business', 'pre-sale'],

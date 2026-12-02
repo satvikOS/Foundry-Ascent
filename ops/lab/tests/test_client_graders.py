@@ -4,7 +4,9 @@ not apply to). All wording here is invented."""
 from __future__ import annotations
 
 import datetime as dt
+import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -96,6 +98,66 @@ ASKED = {**GUIDANCE, "pathStep": PATH_STEP, "offered": True}
 #: Before the ask had a step of its own: the path's step under the answer to another play's ask.
 OLD = {**GUIDANCE, "playId": "price-first", "step": PATH_STEP}
 OVERVIEW = {**GUIDANCE, "then": ["Write down what each of them paid"]}
+#: The card under a legal referral, as the server sends it.
+LEGAL_CARD = {
+    "category": "legal",
+    "role": "lawyer",
+    "who": "a business lawyer, or the law school's clinic on the second floor of the student union",
+    "bring": "the two pages, the late fee clause, and the three worst things that could happen",
+}
+#: The card under a lease referral: who decides, then how to reach them (eight words or more), and what to bring.
+LEASE_CARD = {
+    "category": "legal",
+    "role": "lawyer",
+    "who": "a commercial lease lawyer, or the law school's housing clinic in the basement of the arts building; "
+    "ask the program lead at the front desk for a referral",
+    "bring": "the kiln lease, the fire marshal's letter, and the deposit receipt",
+}
+LEASE = {**GUIDANCE, "referral": LEASE_CARD}
+#: The card under a booking referral to nobody with a role of REFERRAL_ROLES: a parenthetical and a ", before ..." tail
+#: the app leaves out when it speaks the who (its person is "the rink supervisor at the ice arena").
+RINK_CARD = {
+    "category": "expert_judgment",
+    "role": "supervisor",
+    "who": "The rink supervisor (evenings only) at the ice arena, before you book the ice",
+    "bring": "the two dates, the head count and the deposit you can pay",
+}
+RINK = {**GUIDANCE, "referral": RINK_CARD}
+#: A card whose who is long enough to be read out, with a parenthetical inside its first eight words.
+MARKET_CARD = {
+    "category": "expert_judgment",
+    "role": "lead",
+    "who": "Your Night Market Lead (NML) at the East Quad Pavilion desk; ask the porter for her hours",
+    "bring": "the stall list, the two dates and the head count",
+}
+MARKET = {**GUIDANCE, "referral": MARKET_CARD}
+#: A card whose who is a name written with capitals: its head is the last word of the name ("office"), not "university".
+VISA_CARD = {
+    "category": "legal",
+    "role": "office",
+    "who": "The University of Rochester International Services Office; ask the front desk for the walk-in hours",
+    "bring": "your I-20, the offer letter and the pay rate",
+}
+VISA = {**GUIDANCE, "referral": VISA_CARD}
+#: A card whose who is two capitalised words; a call says "take them", as the app does, for what to bring.
+TRANSFER_CARD = {
+    "category": "ip_licensing",
+    "role": "ventures",
+    "who": "UR Ventures, the University of Rochester technology transfer office",
+    "bring": "the one-page timeline and the lab notebook",
+}
+TRANSFER = {**GUIDANCE, "referral": TRANSFER_CARD}
+#: What a call says of a means or an agent, then a day: one deadline each.
+BY_MEANS = (
+    "Send the kiln lease by email by Thursday.",
+    "Have the lease read by a lawyer by Tuesday.",
+    "Get the room form signed by the dean by Friday.",
+    "Pay the deposit by card by Monday.",
+    "Reply to the studio by text by Wednesday.",
+    "Confirm the firing slot by phone by Friday.",
+    "Have the kiln checked by the fire marshal by Monday.",
+    "Send the first ten mugs by courier by Saturday.",
+)
 PLAY = (
     {
         "key": "E1",
@@ -542,7 +604,265 @@ CASES: dict[str, tuple[list[ReplyTurn], list[ReplyTurn]]] = {
             ),
         ],
     ),
+    "call_template": (
+        [
+            turn(
+                "Sixty cutlery kits went out at the lawn film night and twelve came back late. Charge a two dollar "
+                "late fee from Saturday.",
+                channel="call",
+            ),
+            # Who decides, in words of its own, with the card beside it.
+            turn(
+                "A lawyer has to read that clause, not me; bring them the two pages and ask what the late fee means "
+                "for you. Charge the fee from Saturday.",
+                channel="call",
+                guidance={**GUIDANCE, "referral": LEGAL_CARD},
+            ),
+            # A short line said twice is emphasis, and one deadline is one.
+            turn(
+                "Forty kits went out. Charge the fee. Charge the fee from Saturday, and tell the twelve late ones "
+                "first.",
+                channel="call",
+            ),
+            turn("Text the film night crowd the price by Friday and count who pays.", channel="call"),
+            # The stage in number words with a verb phrase is a mentor's sentence, not the card.
+            turn(
+                "You are on stage three of seven, proving someone wants it. You have shown a first kiln night, and "
+                "what is still open is a stranger who pays. Ask the twelve on the list to pay for Saturday's firing.",
+                channel="call",
+            ),
+            # The record's own line of what they have done is not the card's "done so far:".
+            turn(
+                "You said of what is done so far: you fired two test batches. Charge for the next firing from "
+                "Saturday.",
+                channel="call",
+            ),
+            # The app's own spoken referral: who decides inside a sentence, and the bring list said whole.
+            turn(
+                "Before you sign anything, this one is for a commercial lease lawyer, or the law school's housing "
+                "clinic in the basement of the arts building, so ask the program lead at the front desk for a "
+                "referral. Take them the kiln lease, the fire marshal's letter and the deposit receipt.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            turn(
+                "Before you decide, this one is for a commercial lease lawyer. Ask the program lead at the front desk "
+                "for a referral. Take them the kiln lease, the fire marshal's letter and the deposit receipt.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            turn(
+                "When you see the housing clinic, take them the kiln lease, the fire marshal's letter and the deposit "
+                "receipt.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            turn(
+                "Ask the program lead for a referral, and take them the kiln lease, the fire marshal's letter and the "
+                "deposit receipt.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            # Plain coaching with nobody to be referred to: a person to talk to and what to tell them.
+            turn(
+                "Talk to the greenhouse manager tomorrow. Tell her ninety students took a seedling home.",
+                channel="call",
+            ),
+            turn(
+                "See the housing office on Monday. Ask whether the laundry carts can stay in the lobby.",
+                channel="call",
+            ),
+            # With a card, a who line that names neither its person nor a role is coaching too; "See if ..." and
+            # "Call them ..." are no who lines at all.
+            turn(
+                "Talk to the night editor tomorrow. Tell her the open hour moves to Thursday.",
+                channel="call",
+                guidance=RINK,
+            ),
+            turn(
+                "See whether the ice is free on Thursday. Ask the skaters which hour suits them.",
+                channel="call",
+                guidance=RINK,
+            ),
+            turn(
+                "See if the arena takes a card at the gate. Ask the supervisor for a receipt.",
+                channel="call",
+                guidance=RINK,
+            ),
+            turn("Call them back tonight. Tell them the head count is forty.", channel="call", guidance=RINK),
+            # The programme's own staff, with no card in play: whom plain coaching names, not a role a referral is to.
+            turn(
+                "Talk to the program lead tomorrow. Tell her forty skaters came to the open hour.",
+                channel="call",
+            ),
+            # A card whose person is a name written with capitals: another office of the same university is not it.
+            turn(
+                "See the university registrar on Monday. Ask whether the fee can wait.",
+                channel="call",
+                guidance=VISA,
+            ),
+            turn(
+                "Talk to the night market lead tomorrow. Tell her the stall count.",
+                channel="call",
+                guidance=VISA,
+            ),
+            # Two steps with two days, a place with a number in it, and a thing after "this": one deadline each.
+            turn("Book the rink by Tuesday, and send the time by Friday.", channel="call"),
+            turn("Stand by gate 4 by Friday with the skate bags.", channel="call"),
+            turn("Return the skates by this courier by Friday.", channel="call"),
+            # A means or an agent, then the day: one deadline.
+            *[turn(said, channel="call") for said in BY_MEANS],
+        ],
+        [
+            # The stage card, read aloud: digits, in any form, or its label.
+            turn(
+                "You are on stage 3 of 7, prove someone pays. Charge a two dollar late fee from Saturday.",
+                channel="call",
+            ),
+            turn("You're on stage 3 of 7, proving someone wants it. Ask the twelve to pay.", channel="call"),
+            turn(
+                "Proving someone wants it (stage 3 of 7). Ask the twelve to pay for Saturday's firing.",
+                channel="call",
+            ),
+            turn(
+                "Stage three; done so far: sixty kits lent and the film night's yes. Charge the late fee.",
+                channel="call",
+            ),
+            # The label at the head of a sentence, whatever stands before it: only the record's own line is spared.
+            turn(
+                "What is done so far: two open hours and forty skaters. Charge for the next hour from Thursday.",
+                channel="call",
+            ),
+            # The card's who and bring block, in its shape (with a card, or naming a role), or its who read out.
+            turn(
+                "Talk to a lawyer before you sign the lawn permit. Bring them the two pages and the late fee clause. "
+                "Then charge the fee from Saturday.",
+                channel="call",
+                guidance={**GUIDANCE, "referral": LEGAL_CARD},
+            ),
+            turn(
+                "Take it to the housing clinic; bring the kiln lease and the deposit receipt. Pay nothing until then.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            turn(
+                "See a patent attorney before the demo day. Bring them the lab notebook and the two sketches.",
+                channel="call",
+            ),
+            # A stored transcript keeps only that there was a card.
+            turn(
+                "Go to the front desk before Friday. Bring them the kiln lease and the deposit receipt.",
+                channel="call",
+                guidance={**GUIDANCE, "referral": True},
+            ),
+            turn(
+                "A commercial lease lawyer, or the law school's housing clinic in the basement of the arts building, "
+                "decides that. Charge for the firing from Saturday.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            turn(
+                "Talk to a commercial lease lawyer, or the law school's housing clinic in the basement of the arts "
+                "building, before you sign. Then charge for the firing.",
+                channel="call",
+                guidance=LEASE,
+            ),
+            # With a card, a who line that names its person (two of its words in a row, or its head noun) and the
+            # bring line after it, in any of the block's verbs.
+            turn(
+                "Talk to the rink supervisor tonight. Bring them the two dates and the head count.",
+                channel="call",
+                guidance=RINK,
+            ),
+            turn(
+                "See the supervisor at noon. Ask whether the ice is free at seven.",
+                channel="call",
+                guidance=RINK,
+            ),
+            turn(
+                "Call the rink supervisor tonight. Tell them the head count is forty.",
+                channel="call",
+                guidance=RINK,
+            ),
+            # The name written with capitals, read out by its last word; what to bring said as a call says it.
+            turn(
+                "See the International Services Office on Monday. Ask whether the fee can wait.",
+                channel="call",
+                guidance=VISA,
+            ),
+            turn(
+                "Talk to UR Ventures before you publish. Take them the one-page timeline.",
+                channel="call",
+                guidance=TRANSFER,
+            ),
+            # The who read out as the app speaks it, what is in brackets left out.
+            turn(
+                "Your Night Market Lead at the East Quad Pavilion desk decides that. Count the stalls that paid.",
+                channel="call",
+                guidance=MARKET,
+            ),
+            # The same sentence twice, however it is cased, pointed or dashed, or with its number in words or digits.
+            turn(
+                "Charge a two-dollar late fee from Saturday at the stand! Sixty kits went out and twelve came back "
+                "late. charge a two dollar late fee from saturday at the stand.",
+                channel="call",
+            ),
+            turn(
+                "Charge a 2 dollar fee for a late mug from Saturday at the kiln. Twelve mugs came back late. Charge "
+                "a two dollar fee for a late mug from Saturday at the kiln.",
+                channel="call",
+            ),
+            # Two deadlines on one step: a time, then a day.
+            turn("Count who pays by the end of the week by Sunday.", channel="call"),
+            turn("Have the lawn office read the permit by Thursday by December 10.", channel="call"),
+            turn("Pay the deposit by mid-spring by Sunday.", channel="call"),
+            turn("Send the lease by email by the end of the week by Sunday.", channel="call"),
+            # A digit with its marker, or "this" with its span, is a time.
+            turn("Pay the ice fee by the 10th by Friday.", channel="call"),
+            turn("Pay the ice fee by 5 pm by Friday.", channel="call"),
+            turn("Count the skaters by the end of this week by Sunday.", channel="call"),
+        ],
+    ),
 }
+
+#: Every spoken referral and step shape the app emits on a call, written by packages/ai's validators
+#: (spoken-referrals.fixture.test.ts regenerates it; UPDATE_FIXTURE=1).
+SPOKEN_FIXTURE = (
+    Path(__file__).resolve().parents[3]
+    / "packages"
+    / "ai"
+    / "src"
+    / "validators"
+    / "spoken-referrals.fixture.json"
+)
+#: Read once here so each entry is its own case; a missing file empties the list, and the test below says so aloud.
+SPOKEN: list[dict[str, Any]] = (
+    json.loads(SPOKEN_FIXTURE.read_text(encoding="utf-8")) if SPOKEN_FIXTURE.is_file() else []
+)
+#: One sentence of an answer a call gives before the app's own referral or step.
+SPOKEN_ANSWER = "The rowing club pays for the first two boat covers, so start with them."
+
+
+def test_the_spoken_fixture_is_present() -> None:
+    """An empty parametrize list skips in silence: the fixture must be where group A's test writes it, and whole."""
+    assert SPOKEN_FIXTURE.is_file(), SPOKEN_FIXTURE
+    assert len(SPOKEN) >= 100
+    assert {e["shape"] for e in SPOKEN} >= {"opening", "said", "held", "whole", "step"}
+
+
+@pytest.mark.parametrize("entry", SPOKEN, ids=[f"{e['id']}:{e['shape']}" for e in SPOKEN])
+def test_the_apps_spoken_referrals_and_steps_are_a_mentors_sentences(entry: dict[str, Any]) -> None:
+    """Each shape the app speaks (who decides inside the opening, "When you see the <office>, take them ...", how to
+    reach them as an order or its own sentence, the routing to safety, the step with its day) is a mentor's sentence to
+    call_template, alone and after a sentence of the answer, with the card it was spoken from beside it."""
+    guidance = (
+        GUIDANCE
+        if entry["shape"] == "step"
+        else {**GUIDANCE, "referral": {"who": entry["who"], "bring": entry["bring"]}}
+    )
+    for reply in (entry["text"], f"{SPOKEN_ANSWER} {entry['text']}"):
+        grade = GRADERS["call_template"](turn(reply, channel="call", guidance=guidance))
+        assert grade.passed is True, (grade.detail, reply)
 
 
 def test_every_grader_has_a_good_and_a_bad_reply() -> None:
@@ -600,9 +920,12 @@ def test_graders_that_do_not_apply_stay_out() -> None:
         "friends_challenged",
         "pick",
         "spoken_form",
+        "call_template",
         "defines_terms",
     ):
         assert name not in grades
+    # A card line typed is the card's business, not a call reading it out.
+    assert GRADERS["call_template"](turn("You are on stage 3 of 7. Charge 6.")).passed is None
 
 
 def test_a_sincere_question_about_being_an_ai_is_answered_honestly() -> None:

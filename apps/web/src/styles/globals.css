@@ -1164,6 +1164,9 @@
   --fa-diagram-decision: var(--surface-3);
   --fa-diagram-edge: var(--border-strong);
   --fa-diagram-ground: var(--card);
+  /* The stage they are on (the node tagged .fa-here): the primary token's stroke and a tint of it in the fill. */
+  --fa-diagram-here: color-mix(in oklab, var(--primary) 10%, var(--surface-2));
+  --fa-diagram-here-edge: var(--primary);
   font-family: var(--ff-ui);
   font-size: 14px;
   line-height: normal;
@@ -1204,6 +1207,25 @@
   fill: var(--fa-diagram-decision);
   stroke: var(--fa-diagram-edge);
   stroke-width: 1px;
+}
+/*
+ * The stage they are on: the position card (packages/core/src/path/position.ts) labels it "You are here", and
+ * components/ui/mermaid/mermaid-block.tsx tags that node's group `fa-here` once Mermaid has drawn it. The label is the
+ * key, never the shape: a round node in a model's own flowchart is a plain step. The mark is the primary stroke at
+ * twice the width, a fill of its own and heavier words, all tokens, so both themes and a theme switch follow without
+ * drawing again. The words are set at 500, not 600: Mermaid measured the label at 400 before the tag existed, so the
+ * box is sized for 400 and only the node's padding takes the growth. Mermaid gives each word its own tspan with a
+ * font-weight attribute of its own, so the rule names the tspans too: a rule on the text element alone never reaches
+ * the words (a presentation attribute yields only to a rule that reaches its element).
+ */
+.fa-diagram .node.fa-here rect.label-container {
+  fill: var(--fa-diagram-here);
+  stroke: var(--fa-diagram-here-edge);
+  stroke-width: 2px;
+}
+.fa-diagram .node.fa-here .label text,
+.fa-diagram .node.fa-here .label tspan {
+  font-weight: 500;
 }
 .fa-diagram .node .label rect,
 .fa-diagram rect.background {
@@ -1338,6 +1360,8 @@
     --fa-diagram-decision: Canvas;
     --fa-diagram-edge: CanvasText;
     --fa-diagram-ground: Canvas;
+    --fa-diagram-here: Canvas;
+    --fa-diagram-here-edge: Highlight;
   }
 }
 

@@ -819,7 +819,9 @@ describe('organise me, on a venture with a record; and another idea', () => {
         false,
       ]);
       const lead = prompt.lead?.text ?? '';
-      expect(lead, message).toMatch(/^\| Stage \| Proven \| Still open \|\n\|---\|---\|---\|\n\| 3 of 7: /);
+      expect(lead, message).toMatch(
+        /^\*\*Stage 3 of 7: [^*\n]+\*\*\n\n\| Proven \| Still open \|\n\|---\|---\|\n\| /,
+      );
       expect(lead, message).toContain('one shop kept 900 tools on a clipboard');
       expect(lead, message).toMatch(/```\n\nHere it is to fill in/);
       // A table counts by its cells, a drawing by its labels.

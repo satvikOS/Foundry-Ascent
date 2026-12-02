@@ -403,8 +403,8 @@ describe('a call', () => {
       'Assume the university may own part of it until its office says otherwise. Ownership turns on who paid for the work, whose equipment you used and what you signed. Every lab has its own rules and its own history, and a lot of teams never look at any of it.',
       { ...voice, guidance: IP_REFERRAL, founderText: 'Who owns what I made in the lab?' },
     );
-    expect(out.said.match(/Talk to the university technology transfer office/g)).toHaveLength(1);
-    expect(out.said).toContain('Bring them the invention history page');
+    expect(out.said.match(/this one is for the university technology transfer office/g)).toHaveLength(1);
+    expect(out.said).toContain('so take them the invention history page');
     expect(out.said).toMatch(/Your next step: write a one-page invention history .* by Monday\.$/);
     expect(out.said.split(/\s+/).length).toBeLessThanOrEqual(SPOKEN_MAX_WORDS + 35);
   });
@@ -469,9 +469,109 @@ describe('the whole-reply validator holds the same contract', () => {
       founderText: 'Who owns what I made in the lab?',
     });
     expect(out.response.spoken).toContain(
-      'Bring the university technology transfer office the invention history page',
+      'When you see the university technology transfer office, take them the invention history page',
     );
     expect(out.response.spoken).toMatch(/Your next step: write a one-page invention history .* by Monday\.$/);
+    expect(out.results.notes).not.toContain('spoken_truncated');
+  });
+
+  it('never cuts a routing to safety from what a call says, whoever decides (review, 2026-12-01)', () => {
+    const asked = 'Which of them pays today? Who signs it off? What would change your mind?';
+    /** The app's own referral of its play on a team that fell out, as the path hands it over. */
+    const eir = {
+      who: 'Your Entrepreneur in Residence (EIR) at the Ain Center',
+      bring:
+        'What happened with dates, what was agreed and what you want. For harassment or safety, go to the University (CARE Network) first.',
+      before: 'you decide',
+    };
+    const care = 'For harassment or safety, go to the University (CARE Network) first.';
+    const out = validateCoachResponse(raw('', asked), {
+      ...options,
+      channel: 'voice',
+      guidance: { ...SERVICE_OR_PRODUCT, referral: eir },
+    });
+    expect(out.response.spoken).toContain(care);
+    expect(out.response.spoken).toContain('this one is for your Entrepreneur in Residence at the Ain Center');
+    expect(out.response.spoken).toMatch(/Your next step: list 20 office managers .* by Thursday\.$/);
+    expect(out.results.notes).not.toContain('spoken_truncated');
+    /** A student whose former flatmate keeps turning up at the market stall she runs. */
+    const hall = {
+      who: 'Your residence hall director',
+      bring:
+        'The dates of each time it happened, who else was there and what you want to happen next. For threats or stalking, call campus police first.',
+    };
+    const guidance = { ...SERVICE_OR_PRODUCT, referral: hall };
+    // The model's own spoken reply, fitted to the call (step 7), and one derived from its answer (step 4).
+    const given = validateCoachResponse(raw('', asked), { ...options, channel: 'voice', guidance });
+    const derived = validateCoachResponse(raw(asked), { ...options, channel: 'voice', guidance });
+    expect(derived.results.notes).toContain('spoken_derived');
+    for (const [name, each] of [
+      ['given', given],
+      ['derived', derived],
+    ] as const) {
+      expect(each.response.spoken, name).toContain('campus police');
+      expect(each.response.spoken, name).toMatch(/Your next step: list 20 office managers .* by Thursday\.$/);
+      expect(each.results.notes, name).not.toContain('spoken_truncated');
+    }
+  });
+
+  it('keeps "Tell them who …" on a call as it keeps "Take them …": what to bring survives the fit (review, 2026-12-01)', () => {
+    /** A student whose cousins put money into her campus laundry-pickup round. */
+    const kin = {
+      who: 'A startup lawyer who handles securities, before you talk terms; start with your faculty mentor',
+      bring:
+        'Who has chipped in so far, what each was promised in return, any transfer or note already made, and any post asking for money.',
+    };
+    const asked = 'Which cousin asked first? What did you promise them? Has anyone sent money yet?';
+    const guidance = { ...SERVICE_OR_PRODUCT, referral: kin };
+    const given = validateCoachResponse(raw('', asked), { ...options, channel: 'voice', guidance });
+    const derived = validateCoachResponse(raw(asked), { ...options, channel: 'voice', guidance });
+    for (const [name, each] of [
+      ['given', given],
+      ['derived', derived],
+    ] as const) {
+      expect(each.response.spoken, name).toContain(
+        'this one is for a startup lawyer who handles securities, so start with your faculty mentor',
+      );
+      expect(each.response.spoken, name).toContain('Tell them who has chipped in so far');
+      expect(each.response.spoken, name).toMatch(/Your next step: list 20 office managers .* by Thursday\.$/);
+      expect(each.results.notes, name).not.toContain('spoken_truncated');
+    }
+    // The model said it itself, over the call's words: its own sentence is kept, not the ones around it.
+    const own = validateCoachResponse(
+      raw(
+        '',
+        `${ANSWER} A startup lawyer who handles securities decides this one, so start with your faculty mentor. Tell them who has chipped in so far, what each was promised in return, any transfer or note already made, and any post asking for money. A round that pays for its own van is a different conversation with every cousin. Keep the receipts in one folder from today. Nobody minds a slow answer when the money is a relative's.`,
+      ),
+      { ...options, channel: 'voice', guidance },
+    );
+    expect(own.response.spoken).toContain('Tell them who has chipped in so far');
+    expect(own.response.spoken).toMatch(/Your next step: list 20 office managers .* by Thursday\.$/);
+    expect(own.results.notes).toContain('spoken_fitted');
+    expect(own.results.notes).not.toContain('spoken_truncated');
+  });
+
+  it('two "If …, … first." sentences of the model’s are no routing: who, what to take and the step all stay on the call (review, 2026-12-01)', () => {
+    /** A student who runs a campus car-wash crew, hiring a first helper. */
+    const crew = {
+      who: 'An employment lawyer; ask the careers office for a referral',
+      bring:
+        'The job description, the shift times, who signs off their hours, the pay rate and whether they hold a student visa',
+    };
+    const spoken =
+      'If the applicant asks about pay, give the shift times first. If they ask for a title, write the duties down first. Duties on paper save a row later. Shift times fixed early keep pay honest. A trial fortnight with an end date beats a vague start.';
+    expect(spoken.split(/\s+/)).toHaveLength(47);
+    const out = validateCoachResponse(raw('', spoken), {
+      ...options,
+      channel: 'voice',
+      guidance: { ...SERVICE_OR_PRODUCT, referral: crew },
+      founderText: 'How do I take on my first helper?',
+    });
+    expect(out.response.spoken).toContain(
+      'this one is for an employment lawyer, so ask the careers office for a referral',
+    );
+    expect(out.response.spoken).toContain('Take them the job description');
+    expect(out.response.spoken).toMatch(/Your next step: list 20 office managers .* by Thursday\.$/);
     expect(out.results.notes).not.toContain('spoken_truncated');
   });
 

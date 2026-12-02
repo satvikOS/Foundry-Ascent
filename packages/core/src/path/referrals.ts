@@ -3,6 +3,35 @@ import { type RiskCategory } from '@foundry/contracts';
 import { type PathIntent, type Playbook } from './types.js';
 import { plain } from './words.js';
 
+/** A word that makes a label, an inspector's visit or a cart a food matter when it is in the same sentence. */
+const FOOD_WORD =
+  '(?:food|allergens?|ingredients?|kitchen|jars?|pouch\\w*|bottles?|sauce|granola|bak\\w+|cottage|net weight|lot number|health|sell(?:s|ing)?|market|permits?|licen[cs]\\w*|hand ?sink|temperature|fridge|cooler|sneeze guard)';
+/** Within the same sentence, up to a hundred characters away, before or after. */
+const NEAR_FOOD = (form: string): string =>
+  `(?:${FOOD_WORD}[^.?!;]{0,100}?\\b${form}|${form}(?=[^.?!;]{0,100}\\b${FOOD_WORD}\\b))`;
+/** A label of what is sold, not a record, warning, shipping, price or white label, nor data labelling. */
+const LABEL =
+  '(?<!(?:white|private|record|warning|shipping|price|data|training|address|name|mailing|return)[- ])(?:labels?|labell?(?:ing|ed)(?! (?:data|sets?|images|examples|photos|samples)))';
+/** What a food inspector did or said; a fire, building or code inspector is not one. */
+const INSPECTOR_SAID =
+  '(?<!(?:fire|building|code|qa|electrical|safety|home|tax|customs) )inspectors? (?:came|visited|said|says|told|failed|shut|cited|flagged|wants|asked)';
+/** A food cart, truck, stand or stall. */
+const FOOD_CART =
+  '(?:food|taco|tamale|hot ?dog|dumpling|coffee|lemonade|ice cream|bake|produce) (?:carts?|trucks?|stands?|stalls?)';
+const PERMITS_FOOD = new RegExp(
+  [
+    '\\b(?:permits?|health department|food|alcohol|campus sales',
+    '(?:health|food|kitchen) inspectors?',
+    NEAR_FOOD('(?:county|city|state) inspectors?'),
+    NEAR_FOOD(INSPECTOR_SAID),
+    'allergens?',
+    NEAR_FOOD(LABEL),
+    "(?:food|kitchen|commissary|cottage food|catering|food handler|food truck|food cart|vendor'?s?|peddler'?s?) (?:licen[cs]e|permit)",
+    NEAR_FOOD(FOOD_CART),
+    "farmers'? market|ph test|processing authority|(?<!\\b(?:i|we|you|they|he|she) )recall|hand ?sink)\\b",
+  ].join('|'),
+);
+
 /**
  * Which play a risk the classifier found leads to when no phrase of the playbook names the ask: the person who decides,
  * and what to bring. The first of the list whose words the message has, else the last. Ids are the playbook's plays.
@@ -31,11 +60,21 @@ const PLAYS: Readonly<
     ['medical-rules', null],
   ],
   legal: [
-    ['international-student', /\b(?:visa|immigration|f-?1|j-?1|opt|cpt|green card|work authori[sz]ation)\b/],
-    ['equity-split', /\b(?:equity|shares?|vest\w*|split)\b/],
+    // OPT the visa status, not opting in or out.
+    [
+      'international-student',
+      /\b(?:visa|immigration|f-?1|j-?1|opt(?!(?: |-)?(?:in|out)\b)|cpt|green card|work authori[sz]ation)\b/,
+    ],
+    // Shares of the company and vesting, not a shared view, a market share or a vestibule; a split as before.
+    [
+      'equity-split',
+      /\b(?:equity|(?:my|our|the|his|her|their|founder'?s?|cofounder'?s?) shares|shares (?:of|in) (?:the |our |my )?(?:company|startup|business)|vest(?:ing|ed|s)?\b(?! ?ibule)|split)\b/,
+    ],
     ['taxes', /\b(?:tax(?:es)?|irs|ein|deduct\w*)\b/],
     ['regulated-data', /\b(?:privacy|gdpr|ferpa|personal data|user data|data protection)\b/],
-    ['permits-food', /\b(?:permits?|health department|food|alcohol|campus sales)\b/],
+    // Food, a food licence, what an inspector or the health department said, a label or an allergen on what is sold
+    // (not a record, warning, shipping or white label, nor data labelling), a food cart and the farmers market.
+    ['permits-food', PERMITS_FOOD],
     [
       'legal-structure',
       /\b(?:llc|c-?corp|s-?corp|incorporat\w*|legal entity|sole proprietor\w*|nonprofit|non-profit|bylaws)\b/,

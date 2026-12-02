@@ -11,7 +11,7 @@ import { type pathRepo } from '@foundry/db';
 
 import { saysStanding, type PathPromptGuidance } from './ai-adapter.js';
 import { ofAnotherBusiness, otherBusinessesIn } from './other-business.js';
-import { diagnosisOf, positionCard } from './position.js';
+import { CARD_HEAD, diagnosisOf, positionCard } from './position.js';
 import {
   arcOf,
   briefOf,
@@ -58,9 +58,13 @@ import {
   asksOneThing,
   asksOverview,
   asksRecall,
+  asksScript,
   asksWhatTold,
+  asksWordsToSay,
   isVenting,
   limitsIn,
+  namesAddressee,
+  namesRecipient,
   partAsked,
   statedIdea,
   timeSaid,
@@ -569,11 +573,13 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
     : termsIn([...input.earlierMessages, input.message, ...(input.earlierReplies ?? [])].join('\n'));
   const plainLead =
     read === null ? withFigure(input, decision, leadOf(input, decision, start, personal)) : read.lead;
+  // The card is code's, byte for byte: a meaning goes after a word in the prose that follows it, never into a cell or
+  // a node (a glossed cell ran to sixteen words: round 2).
   const lead =
     plainLead === null || terms === null
       ? plainLead
       : {
-          text: withMeanings(plainLead.text, new Set(terms)),
+          text: `${cardOf(plainLead.text).card}${withMeanings(cardOf(plainLead.text).rest, new Set(terms))}`,
           voice: withMeanings(plainLead.voice, new Set(terms), true),
         };
   // A step cut to one part is said as that part.
@@ -585,7 +591,7 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
   const saidTitle =
     step === null || terms === null
       ? title
-      : withMeanings(title, new Set([...terms, ...termsIn(lead?.text ?? '')]));
+      : withMeanings(title, new Set([...terms, ...termsIn(cardOf(lead?.text ?? '').rest)]));
   const asked =
     lead !== null && personal?.opens === true && lead.text.startsWith(personal.text.slice(0, 24))
       ? null
@@ -723,10 +729,12 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
             doneWhen: doneSaid(step.view.doneWhen),
             dueOn: step.view.dueOn,
             ...(decision.wasDue === null ? {} : { wasDue: decision.wasDue }),
+            // The message they send, or the step's own; neither when the writer drafts it (a letter to somebody else,
+            // or words for a meeting): its lines reached the prompt as the step's template, round 3.
             template:
               sends !== null
                 ? { title: sends.title, body: fillTemplate(sends.body, facts) }
-                : step.view.template === null
+                : step.view.template === null || decision.misaddressed || decision.message
                   ? null
                   : {
                       title: step.view.template.title,
@@ -890,10 +898,11 @@ function readTurn(input: PathTurnInput, decision: Decision, u: Understanding): R
     privacy === null &&
     made === null &&
     decision.step !== null &&
-    (u.kind === 'next' || u.also.includes('next')) &&
-    WHERE_NOW.test(plain(message)) &&
-    // Once in a conversation: shown already, the writer goes on from it.
-    !(input.earlierReplies ?? []).some((r) => r.includes(CARD_HEAD))
+    (((u.kind === 'next' || u.also.includes('next')) && WHERE_NOW.test(plain(message))) ||
+      // A where-ask the reading took for a play's question: the card first, the play's answer after it.
+      wantsCard(input)) &&
+    // Once in a conversation: shown or said already, the writer goes on from it.
+    !cardSaid(input.earlierReplies ?? [])
       ? positionCard(input, decision, ownRecord(input))
       : null;
   const lead = privacy ?? where ?? (made === null ? null : { text: made.text, voice: made.voice });
@@ -1004,8 +1013,16 @@ function fitDue(input: PathTurnInput, dueOn: string | null): string | null {
   return dueOn === null || by < dueOn ? by : dueOn;
 }
 
-/** The turn as its step was fitted, or kept, by the writer: what is stored and shown with the reply. */
-export function fitTurn(playbook: Playbook, turn: PathTurn, fitted: Fitted | null): PathTurn {
+/**
+ * The turn as its step was fitted, or kept, by the writer: what is stored and shown with the reply. `today` is the
+ * turn's day: a due day that has passed is never said, checked or stored (the step's own stands in for it).
+ */
+export function fitTurn(
+  playbook: Playbook,
+  turn: PathTurn,
+  fitted: Fitted | null,
+  today: string | null = null,
+): PathTurn {
   const { decision, prompt } = turn;
   if (fitted === null || prompt.fit === undefined) return turn;
   const { own } = decision;
@@ -1023,14 +1040,14 @@ export function fitTurn(playbook: Playbook, turn: PathTurn, fitted: Fitted | nul
       ...turn,
       decision: kept,
       guidance: guidanceOf(playbook, kept),
-      prompt: withFitted(prompt, fitted),
+      prompt: withFitted(prompt, fitted, today),
     };
   }
   const into = decision.fitInto;
   if (into === null) return turn;
   // The step they are on, asked about again with no news: it stays as it is stored, in whatever words it was fitted.
   if (prompt.fit.news !== true && into.storedVersion !== null && into.view.status === 'now')
-    return fitTurn(playbook, turn, 'same');
+    return fitTurn(playbook, turn, 'same', today);
   // What they said they would do, in their own words, is never displaced.
   const theirs = own?.view.origin === 'founder' && own.view.status === 'now' && own.view.id !== into.view.id;
   const stored = into.storedVersion !== null;
@@ -1053,7 +1070,7 @@ export function fitTurn(playbook: Playbook, turn: PathTurn, fitted: Fitted | nul
     ...turn,
     decision: kept,
     guidance: guidanceOf(playbook, kept),
-    prompt: withFitted(prompt, fitted),
+    prompt: withFitted(prompt, fitted, today),
   };
 }
 
@@ -1122,9 +1139,17 @@ function leadOf(
     return decision.news === null ? null : { text: decision.news.means, voice: decision.news.spoken };
   if (kind === 'report') return reportLead(decision) ?? notYetLead(input, decision);
   if (decision.whenDone) return doneLead(decision);
-  if (decision.message) return sendLead(input, decision);
+  // A message no template is for is the writer's to draft: the lead is whatever else they asked.
+  const sends = decision.message ? sendLead(input, decision) : null;
+  if (sends !== null) return sends;
   if (decision.fills) return fillLead(input, decision);
-  if (decision.overview && (decision.play === null || start !== null) && !asksOfFounders(input, decision))
+  // Where they stand opens a where-ask, whether or not a play matched beside it; a play alone is answered alone.
+  const where = wantsCard(input);
+  if (
+    ((decision.overview && (decision.play === null || start !== null || where)) ||
+      (decision.play !== null && where)) &&
+    !asksOfFounders(input, decision)
+  )
     return overviewLead(input, decision, start);
   if (start !== null) return startLead(input, start);
   if (decision.smaller !== null && decision.play === null && decision.step !== null) {
@@ -1753,7 +1778,10 @@ function templateBy(
   lead: Lead | null,
 ): 'opens' | 'shown' | 'offer' | null {
   const template = decision.step?.view.template ?? null;
-  if (template === null) return null;
+  // A letter to someone else than the one they ask to write to is withheld: nobody writes it on this turn; nor is the
+  // step's when the writer drafts what they ask for (a message to someone it is not written to, words for a meeting).
+  if (template === null || decision.misaddressed) return null;
+  if (decision.message && messageOf(input, decision) === null) return null;
   if (labelledLines(template.body) < 3)
     // A letter or a script of the step's is the card's, on a turn that asks for none of it.
     return decision.play === null && !decision.message && !decision.fills && !decision.howTo ? 'shown' : null;
@@ -1844,8 +1872,34 @@ const nameOf = (c: { readonly id: string; readonly title: string }): string =>
 const countedName = (c: { readonly id: string; readonly title: string }): string =>
   CRITERION_COUNTED[c.id] ?? nameOf(c).replace(/^(?:ten|five|three|twenty|\d+) /i, '');
 
-/** The head of code's position card. */
-const CARD_HEAD = '| Stage | Proven | Still open |';
+/** The card's stage as it is said on a call ("You are on stage three of seven"), or typed in a lead's first line. */
+const SPOKEN_STAGE =
+  /\bYou are on stage (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) of \w+\b/u;
+/** Whether a reply of the conversation already said where they stand: code's card, typed or spoken. */
+const cardSaid = (replies: readonly string[]): boolean =>
+  replies.some((r) => r.includes(CARD_HEAD) || SPOKEN_STAGE.test(r));
+/** The card's drawing, which closes the card. */
+const CARD_DRAWING = /```mermaid\n[\s\S]*?\n```/u;
+/** A lead split at the card's closing fence: the card as code wrote it, and the prose after it (all of it, with no card). */
+function cardOf(text: string): { readonly card: string; readonly rest: string } {
+  const drawing = text.includes(CARD_HEAD) ? CARD_DRAWING.exec(text) : null;
+  if (drawing === null) return { card: '', rest: text };
+  const end = drawing.index + drawing[0].length;
+  return { card: text.slice(0, end), rest: text.slice(end) };
+}
+/**
+ * They ask where they stand ("where do we stand?", "get me organised") and were not told yet in this conversation: the
+ * card opens, whatever play or reading matched beside it, and that is answered after it (a where-ask with a raise-or-grow
+ * reading got no card on chat: lab, 2026-12-01).
+ */
+const wantsCard = (input: PathTurnInput): boolean => {
+  const said = plain(input.message);
+  return (
+    ASKS_WHERE.test(said) &&
+    (WHERE_NOW.test(said) || asksOverview(input.message)) &&
+    !cardSaid(input.earlierReplies ?? [])
+  );
+};
 
 /** They ask where they stand, or for the way ahead; else only what to do. */
 const ASKS_WHERE =
@@ -1854,7 +1908,7 @@ const ASKS_WHERE =
 /** A next ask that is about where they stand ("what now?", "what should I do?", "where does that leave me?"), not a next
  * month or a next customer. */
 const WHERE_NOW =
-  /\bwhere (?:am|are|do|does|should) (?:i|we|that leave)\b|\bwhat (?:should|do) (?:i|we) (?:do|work on|focus on|be doing)\b|\bwhat(?:['’]s| is)? next\b|\bnext step\b|\b(?:do|doing) next\b|\bwhat now\b|\bnow what\b|\bi am here\b|\bi(?:['’]m| am) (?:lost|stuck)\b|\borgani[sz]ed?\b/;
+  /\bwhere (?:am|are|do|does|should) (?:i|we|that leave|things stand|(?:it|this) stand)\b|\bwhat (?:should|do) (?:i|we) (?:do|work on|focus on|be doing)\b|\bwhat(?:['’]s| is)? next\b|\bnext step\b|\b(?:do|doing) next\b|\bwhat now\b|\bnow what\b|\bi am here\b|\bi(?:['’]m| am) (?:lost|stuck)\b|\borgani[sz]ed?\b/;
 
 /** Where they stand and what is missing, said by a mentor: the answer to "get me organized". */
 function overviewLead(input: PathTurnInput, decision: Decision, start: Start | null): Lead {
@@ -1900,9 +1954,11 @@ function overviewLead(input: PathTurnInput, decision: Decision, start: Start | n
     const told = priorFact(priorSource(input, decision, null))?.sentence ?? '';
     return { text: joined(news.means, told, go), voice: joined(news.spoken, firstSentence(go)) };
   }
-  // Where they stand was just said, or is not what they ask: only where to start, with how.
-  const saidBefore = (input.earlierReplies ?? []).some((r) => r.includes(stage) || r.includes(CARD_HEAD));
-  if (saidBefore || news !== null || decision.play !== null || !ASKS_WHERE.test(plain(input.message))) {
+  // Where they stand was just said (typed or spoken), or is not what they ask: only where to start, with how. A play
+  // that matched is answered after the card where they ask where they stand (the ask's), and alone where they do not.
+  const saidBefore =
+    (input.earlierReplies ?? []).some((r) => r.includes(stage)) || cardSaid(input.earlierReplies ?? []);
+  if (saidBefore || news !== null || !ASKS_WHERE.test(plain(input.message))) {
     const how = first === undefined || first.how === '' ? '' : sentence(first.how);
     const blank = start === null && plan === '' ? nextBlank(input, decision) : '';
     const known =
@@ -2034,12 +2090,17 @@ function labelsOf(body: string): string[] {
  */
 export function plainTemplate(body: string): string {
   let header: string[] | null = null;
+  let rows = 0;
   return body
     .split('\n')
     .flatMap((l): string[] => {
       if (!l.includes(' | ')) {
         header = null;
-        return [l.replace(/\[ \]/g, '[...]')];
+        const line = l.replace(/\[ \]/g, '[...]');
+        // A plain line right after the rows would read as part of the last bullet: a blank line keeps it its own.
+        const apart = rows > 0 && line.trim() !== '' ? ['', line] : [line];
+        rows = 0;
+        return apart;
       }
       const cells = l.split(' | ').map((c) => c.trim());
       if (header === null) {
@@ -2049,6 +2110,7 @@ export function plainTemplate(body: string): string {
       const names = header;
       const said = cells.map((c, i) => (/^"?\[ \]"?$/.test(c) ? `[${names[i] ?? '...'}]` : c));
       const [first = '', ...rest] = said;
+      rows += 1;
       return [first.startsWith('[') ? `- ${said.join(', ')}` : `- ${first}: ${rest.join(', ')}`];
     })
     .join('\n');
@@ -2119,12 +2181,23 @@ function tellsIdea(input: PathTurnInput, decision: Decision): boolean {
   );
 }
 
-/** The message they can send: the step's own template when it is one, else the one the stage has. */
+/**
+ * The message they can send: the step's own template when it is one, else the one the stage has. Null: the writer drafts
+ * it, because they ask what to say to someone face to face, or for a letter to someone the step's is not written to.
+ */
 function messageOf(
   input: PathTurnInput,
   decision: Decision,
 ): { readonly title: string; readonly body: string } | null {
+  const { message, earlierMessages: earlier } = input;
+  if (decision.misaddressed || asksWordsToSay(message, earlier)) return null;
   const own = decision.step?.view.template ?? null;
+  // What to write to someone they name is theirs to draft: a letter goes out only when it is written to that someone
+  // ("Message to ask for 15 minutes" went out as the email to a professor: lab, 2026-12-01; and as the email to the
+  // landlord, the dean and the council where the ask was no "what do I write" form, round 2). An ask that names
+  // nobody ("write me the message") takes the step's own, or the stage's.
+  if (asksScript(message, earlier) || namesRecipient(message, earlier))
+    return own !== null && namesAddressee(own.title, message, earlier) ? own : null;
   if (own !== null && /^(?:hi|hello|hey|dear|subject)\b/im.test(own.body)) return own;
   const early = decision.state.stageIndex <= 1;
   const play = playOf(input.playbook, early ? 'find-ten-people' : 'cold-outreach');
@@ -2540,7 +2613,8 @@ function askOf(
   if (kind === 'report') return reportAsk(input, decision, lead);
   if (decision.message || decision.fills) return null;
   if (decision.howTo) return lead === null ? howToAsk(input, decision) : null;
-  if (play !== null && !(decision.overview && lead !== null))
+  // Under code's card of where they stand, the play they asked about is answered after it.
+  if (play !== null && !(decision.overview && lead !== null && !lead.text.includes(CARD_HEAD)))
     return playAsk(input, decision, play, lead === null ? (personal?.text ?? null) : null);
   if (decision.smaller !== null && !decision.overview) return smallerAsk(input, decision);
   return null;

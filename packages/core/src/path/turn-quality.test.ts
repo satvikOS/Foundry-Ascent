@@ -514,7 +514,7 @@ describe('a reply that starts a step holds the thing itself', () => {
   it('a table reads as lines', () => {
     expect(
       plainTemplate('Role | Real example | Gets\nUser | [name] | [ ]\n[ ] | [ ] | [ ]\nI sell to: [ ]'),
-    ).toBe('- User: [name], [gets]\n- [role], [real example], [gets]\nI sell to: [...]');
+    ).toBe('- User: [name], [gets]\n- [role], [real example], [gets]\n\nI sell to: [...]');
   });
 
   it('who an idea is for, only when its words say it', () => {

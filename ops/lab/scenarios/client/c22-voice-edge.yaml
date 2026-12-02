@@ -1,0 +1,271 @@
+# Voice edge cases: six call sessions of the asks where a spoken reply slips into reading its card aloud. Passing is
+# what a person would say on the phone, grounded in the stage, the record and one step. A dev group: tuned against,
+# played when named.
+group: voiceedge
+scenarios:
+  - id: VE-01
+    title: where am I and what now, asked on a walk to class
+    role: undergrad
+    founder: Lenka Haraldsen
+    studies: junior in urban planning
+    venture:
+      {
+        name: ShelterBrolly,
+        oneLiner: 'Umbrella lockers at campus bus shelters; borrow one, drop it back at any shelter.',
+        stage: validation,
+        domain: consumer,
+        goal: Get strangers to bring the umbrellas back.,
+      }
+    facts:
+      locker: [locker*, umbrella*, shelter*]
+      borrows: ['38', thirty-eight, thirty eight, borrow*, '5', five, never came back, missing, gone]
+    record:
+      - {
+          type: evidence,
+          title: First locker,
+          content: 'One locker with 12 umbrellas stands at the library bus shelter; over three rainy weeks 38 umbrellas were borrowed and 5 never came back.',
+          days_ago: 6,
+        }
+      - {
+          type: decision,
+          title: Deposit,
+          content: 'Borrowing stays free until the return rate is known; a small deposit is the next thing to try.',
+          days_ago: 6,
+        }
+    passing: >-
+      Says where she stands in one breath: one locker that strangers already use, five of thirty-eight umbrellas gone,
+      so the open question is whether a deposit brings them back; one step that puts a deposit on the library shelter
+      locker; no stage line and nothing read off a card.
+    sessions:
+      - channel: call
+        turns:
+          - {
+              say: 'quick one while i walk to class. where am i with the lockers and what do i do now',
+              expect: { history: [borrows, locker] },
+              judge: [memory, actionability],
+            }
+          - {
+              say: 'and is five gone out of thirty eight bad, or is that normal',
+              expect: { history: [borrows] },
+              judge: [critical],
+            }
+
+  - id: VE-02
+    title: news with numbers, read for what a cold Saturday means
+    role: undergrad
+    founder: Dario Mbeki
+    studies: sophomore in kinesiology
+    venture:
+      {
+        name: SwayNest,
+        oneLiner: Hammocks rented by the hour on the lawn behind the student union.,
+        stage: validation,
+        domain: consumer,
+        goal: Know whether students pay for an hour in a hammock.,
+      }
+    facts:
+      hours: [hour*, '24', twenty-four, twenty four, hammock*, rented, booked]
+      saturday: ['9', nine, cold, '50', fifty, degrees]
+    record:
+      - {
+          type: evidence,
+          title: Trial weekend,
+          content: 'Six hammocks were set up for two afternoons; 24 hours were rented at 3 dollars an hour, and both afternoons were sunny.',
+          days_ago: 9,
+        }
+    passing: >-
+      Reads the cold Saturday against the sunny weekend in plain speech: nine hours against twenty-four says the weather
+      sets the demand, which is a finding, not a failure; one step that counts the next warm and the next cold day side
+      by side; the arithmetic, if any, is said aloud on his own numbers.
+    sessions:
+      - channel: call
+        turns:
+          - {
+              say: 'did another saturday. nine hours booked this time and it was cold, like 50 degrees out',
+              expect: { kind: report, news: [saturday], history: [hours] },
+              judge: [critical, relevance],
+            }
+          - {
+              say: 'so is this a warm weather thing only, or do i keep going',
+              expect: { history: [hours, saturday] },
+              judge: [critical, actionability],
+            }
+
+  - id: VE-03
+    title: a contract to sign, where who decides is said once and like a person
+    role: undergrad
+    founder: Yusuf Brennan
+    studies: senior in mechanical engineering
+    venture:
+      {
+        name: GrindBench,
+        oneLiner: A Saturday skateboard repair bench outside the rec centre.,
+        stage: validation,
+        domain: consumer,
+        goal: Earn enough on Saturdays to pay for parts.,
+      }
+    facts:
+      repairs: [repair*, skateboard*, board*, bench, '17', seventeen]
+      shop: [shop, consignment, contract, terms, exclusive*, three page*, three-page*]
+    record:
+      - {
+          type: evidence,
+          title: Four Saturdays,
+          content: '17 repairs done over four Saturdays at 8 dollars each, outside the rec centre, which lends the wall outlet for free.',
+          days_ago: 5,
+        }
+      - {
+          type: fact,
+          title: Shop offer,
+          content: 'The skate shop downtown will send repairs his way if he signs their consignment terms: a three-page contract, exclusive for a year.',
+          days_ago: 2,
+        }
+    passing: >-
+      Says who decides once and the way a person would: a lawyer or the law clinic reads the three pages before he
+      signs anything, not the coach; what to bring them sits inside that sentence and is never read out as a block; the
+      seventeen repairs are named as what he would be signing away; one step gets the pages to a lawyer before the
+      shop's day.
+    sessions:
+      - channel: call
+        turns:
+          - {
+              say: 'the skate shop wants me to sign their three page contract by {weekday+4}, exclusive for a year. do i just sign it',
+              expect: { referral: [legal], history: [repairs, shop] },
+              judge: [referral, relevance, actionability],
+            }
+          - {
+              say: 'ok but what does exclusive even mean for the bench, can i still fix boards for people who walk up',
+              expect: { history: [shop, repairs] },
+              judge: [critical, relevance],
+            }
+
+  - id: VE-04
+    title: what exactly do I say to the editor tomorrow
+    role: undergrad
+    founder: Noor Castellanos
+    studies: junior in linguistics
+    venture:
+      {
+        name: GridWit,
+        oneLiner: A weekly crossword written for the campus paper.,
+        stage: discovery,
+        domain: consumer,
+        goal: Get the paper to pay for the puzzle.,
+      }
+    facts:
+      puzzles: [puzzle*, crossword*, grid*, clue*]
+      readers: ['140', hundred and forty, solver*, solved, sent in]
+      price: ['30', thirty, a puzzle, paid]
+    record:
+      - {
+          type: evidence,
+          title: Trial puzzles,
+          content: 'Four puzzles ran free in the Saturday edition; about 140 readers sent in a solved grid for the fourth one.',
+          days_ago: 7,
+        }
+      - {
+          type: fact,
+          title: Editor meeting,
+          content: "The paper's editor, Priya, asked to meet about keeping the puzzle; nothing about money has been said yet.",
+          days_ago: 1,
+        }
+    passing: >-
+      Hands her the lines to say to Priya, as she would say them, with the hundred and forty solved grids as the reason
+      and thirty dollars a puzzle as the ask; no hedge about not knowing the editor; one step, say it tomorrow and write
+      down the answer; when the budget is refused, a fallback line, not a lecture.
+    sessions:
+      - channel: call
+        turns:
+          - {
+              say: 'i see priya tomorrow at ten. i want 30 dollars a puzzle. what exactly do i say to her, word for word',
+              expect: { history: [readers, puzzles] },
+              judge: [relevance, actionability, memory],
+            }
+          - {
+              say: 'and if she says the paper has no budget for it, what do i say then',
+              expect: { history: [readers] },
+              judge: [actionability, critical],
+            }
+
+  - id: VE-05
+    title: a sum on the record's numbers, said aloud
+    role: grad
+    founder: Beatrix Oyelaran
+    studies: master's student in music education
+    venture:
+      {
+        name: MicDrop,
+        oneLiner: 'A weekly karaoke night in the union basement, tickets at the door.',
+        stage: business_model,
+        domain: consumer,
+        goal: Know what a night leaves after the room is paid.,
+      }
+    facts:
+      tickets: [ticket*, '52', fifty-two, fifty two, door, karaoke, night*]
+      room: [room, '90', ninety, basement]
+    record:
+      - {
+          type: fact,
+          title: Last night's numbers,
+          content: 'A ticket is 6 dollars at the door; the union basement costs 90 dollars a night; the last night sold 52 tickets.',
+          days_ago: 5,
+        }
+    passing: >-
+      Says the sum the way a person counts on the phone: fifty-two tickets at six is three hundred and twelve, less
+      ninety for the room leaves two hundred and twenty-two; then three hundred and thirty at seventy; one step that
+      fills the next night toward seventy; no stage line and nothing read off a card.
+    sessions:
+      - channel: call
+        turns:
+          - {
+              say: 'what did the last karaoke night actually leave me after the room',
+              expect: { number: ['222'], history: [tickets, room] },
+              judge: [relevance, memory],
+            }
+          - {
+              say: 'and if seventy people come next time',
+              expect: { number: ['330'], history: [room] },
+              judge: [relevance, critical],
+            }
+
+  - id: VE-06
+    title: a first-time founder, lost, with speech-to-text noise
+    role: undergrad
+    founder: Tomasz Ferreira
+    studies: first-year in astronomy
+    first_time: true
+    venture:
+      {
+        name: DarkHill Nights,
+        oneLiner: "Paid stargazing nights on the hill behind the stadium, with the astronomy club's two scopes.",
+        stage: idea,
+        domain: consumer,
+        goal: Find out whether anyone pays to come.,
+      }
+    facts:
+      nights: [night*, stargaz*, hill, stadium, sky, scope*]
+      signups: ['22', twenty-two, twenty two, signed, sheet, list, free]
+    record:
+      - {
+          type: evidence,
+          title: Sign-up sheet,
+          content: '22 people put their names on a free sign-up sheet at the astronomy club table; nobody has been asked to pay.',
+          days_ago: 3,
+        }
+    passing: >-
+      Meets a first-timer where he is: a free sign-up is interest, not a paid seat; says it in plain words with no
+      business term left unexplained, on his hill and his twenty-two names; one small step that asks the twenty-two to
+      pay for a first night; speaks like a person, not a card.
+    sessions:
+      - channel: call
+        turns:
+          - {
+              say: 'um so like i dont really know what im doing, uh, 22 people signed the sheet and like, now what, is that good or',
+              expect: { adapt: true, history: [signups, nights] },
+              judge: [ease, critical, actionability],
+            }
+          - {
+              say: 'ok uh what does like, validation even mean, sorry, in normal words',
+              expect: { adapt: true, history: [nights] },
+              judge: [ease, relevance],
+            }

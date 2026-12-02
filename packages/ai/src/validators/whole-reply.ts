@@ -42,10 +42,56 @@ export interface WholeContext {
   /** The writer's text before the unit. */
   readonly before: string;
   readonly today?: string | null | undefined;
+  /** The reply is spoken: the opening and a near repeat of it would both be heard. */
+  readonly spoken?: boolean;
 }
 
 /** The share of a sentence's words another one holds that makes it the same one: an instruction about a fact is none. */
 const SAID_WHOLE = 0.9;
+/** The share of a spoken sentence's words the opening holds, with the same figures, for it to be the opening again. */
+const SAID_OPENING = 0.7;
+
+/**
+ * The opening said again in other words on a call: its figures, all of them, and most of its words ("You make $9 per bag
+ * through the boutique, $20 minus $11" was spoken, then "You make $9 per bag sold through the boutique, $20 minus $11 in
+ * materials"; lab, 2026-12-01). A sentence that shares a figure with it but says something new stands.
+ */
+function saysOpeningAgain(text: string, guidance: PromptGuidance): boolean {
+  const lead = leadText(guidance, 'voice');
+  const held = stemsOf(lead);
+  const own = stemsOf(text);
+  if (held.size === 0 || own.size < 3) return false;
+  const figures = [...own].filter((w) => /^\d/.test(w));
+  const opened = [...held].filter((w) => /^\d/.test(w));
+  return (
+    figures.length >= 1 &&
+    figures.every((f) => held.has(f)) &&
+    opened.every((f) => own.has(f)) &&
+    coverage(own, held) >= SAID_OPENING &&
+    !conditionsIt(text, lead)
+  );
+}
+
+/** A word that puts a condition or a contrast on what a sentence says. */
+const CONDITION = /\b(?:only if|unless|but|because|as long as|which means|before|after|until|except)\b/iu;
+const plainWords = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}'’$]+/u)
+    .filter((w) => w !== '');
+
+/**
+ * Whether the words of `text` that the opening does not hold put a condition or a contrast on it ("…, but only if the
+ * printer does not jam"): that is a new sentence, not the opening again, whatever share of its words it shares (review,
+ * 2026-12-01). The marker is read in the words themselves: the stems drop "but" and "because".
+ */
+function conditionsIt(text: string, lead: string): boolean {
+  const held = new Set(plainWords(lead));
+  const extra = plainWords(text)
+    .filter((w) => !held.has(w))
+    .join(' ');
+  return CONDITION.test(extra);
+}
 
 /** The answer left to them: "you must decide whether …", "it depends on …". */
 const DEFERS =
@@ -61,7 +107,12 @@ export function wholeUnit(
   const text = withoutWorks(withoutLabel(unit));
   if (text.trim() === '') return cut('empty');
   if (STEP_LINE.test(text) || ownStepSaid(text)) return cut('step_line');
-  if (saysAgain(text, context.said, SAID_WHOLE) || saysFigureAgain(text, guidance)) return cut('said');
+  if (
+    saysAgain(text, context.said, SAID_WHOLE) ||
+    saysFigureAgain(text, guidance) ||
+    (context.spoken === true && saysOpeningAgain(text, guidance))
+  )
+    return cut('said');
   const reason = falseUnit(text, guidance, context.before) ?? (rulesOnIt(text, guidance) ? 'rules' : null);
   if (reason !== null) return cut(reason);
   if (flatters(text)) return cut('flattery');

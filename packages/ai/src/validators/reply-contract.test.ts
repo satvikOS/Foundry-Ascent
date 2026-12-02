@@ -20,16 +20,23 @@ import {
   contractTail,
   composedAnswer,
   firstUnitVerdict,
+  fitSpoken,
+  heldRest,
   isServerText,
   isTemplateLine,
+  mayRepeat,
   meansNothing,
   namesStep,
   opensStep,
   playKey,
+  referralRest,
   rulesOnIt,
+  SAFETY_ROUTE,
+  sayStep,
   saysDue,
   shortAnswer,
   spokenReserve,
+  standingLine,
   stepLine,
   subSteps,
   withoutDeadline,
@@ -625,14 +632,14 @@ describe('who decides', () => {
     'Assume the university may own part of it until you know; ownership usually turns on who paid for the work, whose equipment you used and what you signed.';
   const IP_NEXT = stepLine(IP_STEP, 'text', TODAY);
 
-  it('is said with what to bring, once, on a call too', () => {
+  it('is said with what to bring, once, on a call too: one spoken sentence, not three orders', () => {
     const out = check(ANSWER, IP_REFERRAL, 'voice');
     expect(out.findings).toContain('missing_referral');
-    expect(out.repaired?.match(/Talk to the university technology transfer office/g)).toHaveLength(1);
-    expect(out.repaired).toContain('the university technology transfer office');
+    expect(out.repaired?.match(/the university technology transfer office/g)).toHaveLength(1);
     expect(out.repaired).toContain(
-      'Bring them the invention history page, the lab agreement and any grant terms.',
+      'Before you sign anything, this one is for the university technology transfer office, and a lawyer, so take them the invention history page, the lab agreement and any grant terms.',
     );
+    expect(out.repaired).not.toMatch(/Talk to |\. Bring /);
     expect(check(out.repaired ?? '', IP_REFERRAL, 'voice').findings).not.toContain('missing_referral');
   });
 
@@ -652,14 +659,101 @@ describe('who decides', () => {
       referral: {
         who: 'a tax adviser',
         bring:
-          'a one-page timeline, the lab and its funding, everyone involved, papers you signed, and any talk or post already made about it',
+          'a one-page timeline, the lab and its funding, everyone involved, papers you signed, the grant that paid for the bench, and any talk or post already made about it',
       },
     };
-    const line = /bring [^.]*\./i.exec(composeFromGuidance(long, 'voice', TODAY))?.[0] ?? '';
+    const line = /Before you decide[^.]*\./u.exec(composeFromGuidance(long, 'voice', TODAY))?.[0] ?? '';
     expect(line).toBe(
-      'Bring them a one-page timeline, the lab and its funding, everyone involved, papers you signed.',
+      'Before you decide, this one is for a tax adviser, so take them a one-page timeline, the lab and its funding, everyone involved, papers you signed and the grant that paid for the bench.',
     );
+    expect(wordsIn(line)).toBeLessThanOrEqual(36);
     expect(composeFromGuidance(long, 'text', TODAY)).toContain('any talk or post already made about it');
+  });
+
+  it('on a call is a mentor talking, within the words a call has; typed, it stays as it was (lab, 2026-12-01)', () => {
+    const legal: PromptGuidance = {
+      ...STEP_ONLY,
+      referral: {
+        who: 'A contracts lawyer; ask the program lead for a referral',
+        bring:
+          'The one-page offer, the three worst things that could happen, and any paper the café wants signed',
+        before: 'you sign anything',
+      },
+    };
+    const said = referralRest('', legal, 'voice');
+    // What to take has its own words: a mentor says the third thing rather than drop it (review, 2026-12-01).
+    expect(said).toBe(
+      'Before you sign anything, this one is for a contracts lawyer, so ask the program lead for a referral. Take them the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    expect(wordsIn(said)).toBeLessThanOrEqual(40);
+    expect(unitsOf(said).length).toBeLessThanOrEqual(2);
+    expect(said).not.toMatch(/Talk to |\. Ask |\. Bring /);
+    expect(referralRest('', legal, 'text')).toBe(
+      'Talk to a contracts lawyer before you sign anything. Ask the program lead for a referral. Bring them the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    // Who was named by the reply: only what to take, to them.
+    expect(referralRest('A contracts lawyer decides this one.', legal, 'voice')).toBe(
+      'When you see the contracts lawyer, take them the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    expect(referralRest('A contracts lawyer decides this one.', legal, 'text')).toBe(
+      'Bring the contracts lawyer the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    // The opening named who decides: how to reach them and what to take, as one sentence on a call.
+    expect(heldRest('', legal, 'voice')).toBe(
+      'Ask the program lead for a referral, and take them the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    expect(heldRest('Ask the program lead for a referral.', legal, 'voice')).toBe(
+      'When you see the contracts lawyer, take them the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    expect(heldRest('', legal, 'text')).toBe(
+      'Ask the program lead for a referral. Bring the contracts lawyer the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    expect(spokenReserve(legal, '', TODAY)).toBeGreaterThanOrEqual(wordsIn(said));
+    // How to reach them said in near words, or in the call's own words, is said: never once more (review, 2026-12-01).
+    expect(
+      heldRest(
+        'A contracts lawyer decides this one, so ask the program lead for a referral and take them the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+        legal,
+        'voice',
+      ),
+    ).toBe('');
+    expect(heldRest(heldRest('', legal, 'voice'), legal, 'voice')).toBe('');
+    expect(heldRest('Ask the program lead for a legal referral first.', legal, 'text')).toBe(
+      'Bring the contracts lawyer the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+    // Two words of four are not it: the how is still owed.
+    expect(heldRest('The program lead can refer you to one.', legal, 'text')).toBe(
+      'Ask the program lead for a referral. Bring the contracts lawyer the one-page offer, the three worst things that could happen, and any paper the café wants signed.',
+    );
+  });
+
+  it('"Tell them who …" carries what to bring as "Take them …" does: a call never cuts it (review, 2026-12-01)', () => {
+    /** A student whose cousins put money into her campus laundry-pickup round. */
+    const kin: PromptGuidance = {
+      ...STEP_ONLY,
+      referral: {
+        who: 'A startup lawyer who handles securities, before you talk terms; start with your faculty mentor',
+        bring:
+          'Who has chipped in so far, what each was promised in return, any transfer or note already made, and any post asking for money.',
+      },
+    };
+    const told =
+      'Tell them who has chipped in so far, what each was promised in return, any transfer or note already made, and any post asking for money.';
+    expect(carriesContract(told, kin)).toBe(true);
+    expect(mayRepeat(told, kin)).toBe(true);
+    expect(carriesContract('Tell them the shop opens at nine on Saturdays and closes at two.', kin)).toBe(
+      false,
+    );
+    const said = referralRest('', kin, 'voice');
+    expect(said).toContain('Tell them who has chipped in so far');
+    const long = `${Array.from(
+      { length: 6 },
+      (_, i) => `Point ${String(i + 1)} is about the round and who carries the bags on which days.`,
+    ).join(' ')} ${said}`;
+    const fitted = fitSpoken(long, kin, 40);
+    expect(fitted).toContain('Tell them who has chipped in so far');
+    expect(fitted).toContain('this one is for a startup lawyer who handles securities');
+    expect(wordsIn(fitted)).toBeLessThan(wordsIn(long));
   });
 
   it('is said every turn that needs it: its line is never a repeat, and a call keeps room for it', () => {
@@ -678,6 +772,169 @@ describe('who decides', () => {
       }).before,
     ).toBe(
       'Talk to the university technology transfer office, and a lawyer, before you sign anything. Bring them the invention history page, the lab agreement and any grant terms.',
+    );
+  });
+});
+
+describe('who decides, said on a call in the shapes a mentor uses (review, 2026-12-01)', () => {
+  /** Two students who run a bike-repair stand at the student union, one of them asking what to do about the other. */
+  const adviser = {
+    who: 'Your faculty adviser at the engineering school',
+    bring:
+      'What was agreed about the stand, the hours each of you worked and what you want now. For harassment or safety, go to the campus safety office first.',
+  };
+  const ADVISER: PromptGuidance = { ...STEP_ONLY, referral: adviser };
+
+  it('a safety routing after the list is never cut, whatever the list takes: sentences first, then items', () => {
+    const said = referralRest('', ADVISER, 'voice');
+    expect(said).toBe(
+      'Before you decide, this one is for your faculty adviser at the engineering school, so tell them what was agreed about the stand, the hours each of you worked and what you want now. For harassment or safety, go to the campus safety office first.',
+    );
+    expect(said).not.toMatch(/safety and go|first and |For harassment or safety\.$/u);
+    // A first thing too long for a call, and no routing after it: it is said whole rather than nothing.
+    const oneLong: PromptGuidance = {
+      ...ADVISER,
+      referral: {
+        ...adviser,
+        bring:
+          'Every message the two of you have sent each other about the stand since the start of term printed out or on your phone with the dates showing on each one',
+      },
+    };
+    expect(referralRest('Your faculty adviser decides this one.', oneLong, 'voice')).toBe(
+      'When you see the faculty adviser, take them every message the two of you have sent each other about the stand since the start of term printed out or on your phone with the dates showing on each one.',
+    );
+    // Who was named already: the list to them, and the routing whole.
+    expect(referralRest('Your faculty adviser decides this one.', ADVISER, 'voice')).toBe(
+      'When you see the faculty adviser, tell them what was agreed about the stand, the hours each of you worked and what you want now. For harassment or safety, go to the campus safety office first.',
+    );
+    // A list too long for a call: its first items, never half a sentence, and the routing after them.
+    const long: PromptGuidance = {
+      ...ADVISER,
+      referral: {
+        ...adviser,
+        bring:
+          'What was agreed about the stand, the hours each of you worked, the money each of you put in, the tools each of you brought, and what you want now. For harassment or safety, go to the campus safety office first.',
+      },
+    };
+    const cut = referralRest('', long, 'voice');
+    expect(cut).toMatch(
+      /^Before you decide, this one is for your faculty adviser at the engineering school, so tell them what was agreed about the stand, the hours each of you worked(?:, [^.]+)? and [^.]+\. For harassment or safety, go to the campus safety office first\.$/u,
+    );
+    expect(cut).not.toContain('what you want now');
+    // Nothing of the list fits: the routing is said instead of it, never a list cut mid-sentence.
+    const noRoom: PromptGuidance = {
+      ...ADVISER,
+      referral: {
+        ...adviser,
+        bring:
+          'Every message the two of you have sent each other about the stand since the start of term printed out or on your phone with the dates showing on each one. For harassment or safety, go to the campus safety office first.',
+      },
+    };
+    expect(referralRest('', noRoom, 'voice')).toBe(
+      'Before you decide, this one is for your faculty adviser at the engineering school. For harassment or safety, go to the campus safety office first.',
+    );
+    // Typed, all of it, as it was.
+    expect(referralRest('', ADVISER, 'text')).toBe(
+      'Talk to your faculty adviser at the engineering school before you decide. Tell them what was agreed about the stand, the hours each of you worked and what you want now. For harassment or safety, go to the campus safety office first.',
+    );
+  });
+
+  it('what to take keeps its own words when how to reach them is long: the last thing on the list is said', () => {
+    /** A student hiring a first helper for a dog-walking round. */
+    const lawyer = {
+      who: 'An employment lawyer; ask the student union adviser for a referral',
+      bring:
+        'The role, the hours, who sets the route, the pay, where they live and whether they hold a student visa',
+    };
+    const hire: PromptGuidance = { ...STEP_ONLY, referral: lawyer };
+    const said = referralRest('', hire, 'voice');
+    expect(said).toBe(
+      'Before you decide, this one is for an employment lawyer, so ask the student union adviser for a referral. Take them the role, the hours, who sets the route, the pay, where they live and whether they hold a student visa.',
+    );
+    expect(wordsIn(said)).toBeLessThanOrEqual(45);
+    expect(heldRest('', hire, 'voice')).toBe(
+      'Ask the student union adviser for a referral, and take them the role, the hours, who sets the route, the pay, where they live and whether they hold a student visa.',
+    );
+    // Who decides is read apart from how to reach them before either is cut: the how never lands inside the person.
+    const longWho: PromptGuidance = {
+      ...hire,
+      referral: {
+        ...lawyer,
+        who: 'A contracts lawyer who knows licensing deals for small music venues and their promoters and touring acts; ask the student union adviser for a referral',
+      },
+    };
+    const venue = referralRest('', longWho, 'voice');
+    expect(venue).toMatch(
+      /^Before you decide, this one is for a contracts lawyer who knows licensing deals[^.]*, so ask the student union adviser for a referral\. Take them /u,
+    );
+    expect(venue).not.toMatch(/this one is for a contracts lawyer who knows[^.]*touring acts, ask/u);
+  });
+
+  it('how to reach them joins with "so" or "and" only as an order or a subject with a modal; else its own sentence', () => {
+    /** A student surveying classmates for a study-habits app. */
+    const board = {
+      who: 'A data-protection lawyer; for surveys of students, the campus research ethics board',
+      bring: 'Your question list, who sees the answers and where they are kept',
+    };
+    const survey: PromptGuidance = { ...STEP_ONLY, referral: board };
+    expect(referralRest('', survey, 'voice')).toBe(
+      'Before you decide, this one is for a data-protection lawyer. For surveys of students, it is the campus research ethics board. Take them your question list, who sees the answers and where they are kept.',
+    );
+    expect(heldRest('', survey, 'voice')).toBe(
+      'For surveys of students, it is the campus research ethics board. When you see the data-protection lawyer, take them your question list, who sees the answers and where they are kept.',
+    );
+    expect(referralRest('', survey, 'text')).toBe(
+      'Talk to a data-protection lawyer before you decide. For surveys of students, it is the campus research ethics board. Bring them your question list, who sees the answers and where they are kept.',
+    );
+    const modal: PromptGuidance = {
+      ...survey,
+      referral: {
+        ...board,
+        who: 'A regulatory specialist; your faculty mentor can make the introduction',
+      },
+    };
+    expect(referralRest('', modal, 'voice')).toBe(
+      'Before you decide, this one is for a regulatory specialist, so your faculty mentor can make the introduction. Take them your question list, who sees the answers and where they are kept.',
+    );
+    expect(heldRest('', modal, 'voice')).toBe(
+      'Your faculty mentor can make the introduction, and take them your question list, who sees the answers and where they are kept.',
+    );
+  });
+
+  it('the office alone keeps a whole name and its capital; a call drops what is in brackets', () => {
+    /** A student with a draft, sent to the library's writing fellow. */
+    const fellow: PromptGuidance = {
+      ...STEP_ONLY,
+      referral: {
+        who: 'Your Writing Fellow in Residence (WFR) at the library',
+        bring: 'The draft and the brief',
+      },
+    };
+    expect(referralRest('The writing fellow decides that.', fellow, 'voice')).toBe(
+      'When you see the Writing Fellow in Residence, take them the draft and the brief.',
+    );
+    expect(referralRest('', fellow, 'voice')).toBe(
+      'Before you decide, this one is for your Writing Fellow in Residence at the library, so take them the draft and the brief.',
+    );
+    expect(referralRest('', fellow, 'text')).toContain(
+      'Talk to your Writing Fellow in Residence (WFR) at the library',
+    );
+    /** A student booking a hall for a board-game night. */
+    const fire: PromptGuidance = {
+      ...STEP_ONLY,
+      referral: {
+        who: 'Ontario County Fire Prevention (inspections) and the hall manager',
+        bring: 'The floor plan and the headcount',
+      },
+    };
+    expect(referralRest('Fire Prevention signs it off.', fire, 'voice')).toBe(
+      'When you see Ontario County Fire Prevention, take them the floor plan and the headcount.',
+    );
+    expect(referralRest('Fire Prevention signs it off.', fire, 'text')).toBe(
+      'Bring Ontario County Fire Prevention the floor plan and the headcount.',
+    );
+    expect(referralRest('', fire, 'voice')).toBe(
+      'Before you decide, this one is for Ontario County Fire Prevention and the hall manager, so take them the floor plan and the headcount.',
     );
   });
 });
@@ -1062,6 +1319,337 @@ describe('what the server says in place of too little', () => {
     );
     const long = { ...STEP, doneWhen: `These 3 parts are done: ${'write the page in words; '.repeat(9)}` };
     expect(stepLine(long, 'text', TODAY)).toMatch(/Done when these 3 parts are done\.$/);
+  });
+
+  it('a title with its own "by" of time takes the day first, never "by … by …" (lab, 2026-12-01)', () => {
+    const own = {
+      ...STEP,
+      title: 'Ask ten strangers to book a window-cleaning round by mid-spring',
+      dueOn: '2026-12-20',
+    };
+    expect(stepLine(own, 'text', TODAY)).toBe(
+      '**Next:** By Sunday, December 20, ask ten strangers to book a window-cleaning round by mid-spring. Done when you have 20 names written down and two calls booked.',
+    );
+    expect(stepLine(own, 'voice', TODAY)).toBe(
+      'Your next step: by Sunday, December 20, ask ten strangers to book a window-cleaning round by mid-spring.',
+    );
+    expect(standingLine(own, 'text', TODAY)).toBe(
+      '**On your path, next is:** By Sunday, December 20, ask ten strangers to book a window-cleaning round by mid-spring.',
+    );
+    expect(stepLine({ ...own, dueOn: TODAY }, 'voice', TODAY)).toBe(
+      'Your next step: today, ask ten strangers to book a window-cleaning round by mid-spring.',
+    );
+    expect(stepLine({ ...own, title: 'Book the hall by the time the fair opens' }, 'voice', TODAY)).toBe(
+      'Your next step: by Sunday, December 20, book the hall by the time the fair opens.',
+    );
+    // The label is unchanged: what reads the step line still reads it.
+    for (const channel of ['text', 'voice'] as const) {
+      expect(opensStep(stepLine(own, channel, TODAY))).toBe(true);
+      expect(carriesContract(stepLine(own, channel, TODAY), { ...STEP_ONLY, step: own })).toBe(true);
+    }
+    // "by hand" is no time: the day stays at the end.
+    expect(stepLine(STEP, 'text', TODAY)).toContain(
+      'who run admin by hand and message 5 of them by Thursday, November 26. Done when',
+    );
+    // Any "by" of time counts, wherever it stands in the title (review, 2026-12-01).
+    const say = (title: string): string => stepLine({ ...own, title }, 'voice', TODAY);
+    expect(say('Send the invoice by the 15th')).toBe(
+      'Your next step: by Sunday, December 20, send the invoice by the 15th.',
+    );
+    expect(say("Send the invoice by week's end")).toBe(
+      "Your next step: by Sunday, December 20, send the invoice by week's end.",
+    );
+    expect(say('Collect the forms by month end')).toBe(
+      'Your next step: by Sunday, December 20, collect the forms by month end.',
+    );
+    expect(say('Collect the forms by the new year')).toBe(
+      'Your next step: by Sunday, December 20, collect the forms by the new year.',
+    );
+    expect(say('Book four commitments by mid-spring, one per week')).toBe(
+      'Your next step: by Sunday, December 20, book four commitments by mid-spring, one per week.',
+    );
+    expect(say('Bake the pies by Thanksgiving')).toBe(
+      'Your next step: by Sunday, December 20, bake the pies by Thanksgiving.',
+    );
+    // A means, an agent or an amount after "by" is no time: the date stays at the end.
+    expect(say('Get it tested by early adopters')).toBe(
+      'Your next step: get it tested by early adopters by Sunday, December 20.',
+    );
+    expect(say('Chase the invoice paid by late payers')).toBe(
+      'Your next step: chase the invoice paid by late payers by Sunday, December 20.',
+    );
+    expect(say('Start by listing ten names')).toBe(
+      'Your next step: start by listing ten names by Sunday, December 20.',
+    );
+    expect(say('Cut the print cost by 20 percent')).toBe(
+      'Your next step: cut the print cost by 20 percent by Sunday, December 20.',
+    );
+    expect(say('Get the lease read by the housing office')).toBe(
+      'Your next step: get the lease read by the housing office by Sunday, December 20.',
+    );
+    expect(say('Send the forms by e-mail and the cheque by post')).toBe(
+      'Your next step: send the forms by e-mail and the cheque by post by Sunday, December 20.',
+    );
+    // A part of a month, a clock time, a day of the month and a holiday are times too (review, 2026-12-01).
+    const soon = (title: string): string =>
+      stepLine({ ...own, title, dueOn: '2026-12-04' }, 'voice', '2026-12-01');
+    expect(soon('Send the deposit by early December')).toBe(
+      'Your next step: by Friday, send the deposit by early December.',
+    );
+    expect(soon('Send the deposit by 5pm')).toBe('Your next step: by Friday, send the deposit by 5pm.');
+    expect(soon('Send the deposit by 9:30')).toBe('Your next step: by Friday, send the deposit by 9:30.');
+    expect(soon('Send the deposit by Labor Day')).toBe(
+      'Your next step: by Friday, send the deposit by Labor Day.',
+    );
+    expect(soon('Send the deposit by 15 December')).toBe(
+      'Your next step: by Friday, send the deposit by 15 December.',
+    );
+    expect(soon('Send the deposit by late next week')).toBe(
+      'Your next step: by Friday, send the deposit by late next week.',
+    );
+    // The title's own end is gone before the time is read: "a.m" is still a clock.
+    expect(soon('Tally the votes by 8 a.m.')).toBe('Your next step: by Friday, tally the votes by 8 a.m.');
+    // A way of getting there, and who does it, are none: the day stays at the end.
+    expect(soon('Deliver the seed trays by bike')).toBe(
+      'Your next step: deliver the seed trays by bike by Friday.',
+    );
+    expect(soon('Get it tested by early adopters')).toBe(
+      'Your next step: get it tested by early adopters by Friday.',
+    );
+    expect(soon('Get the seed list checked by early risers in the garden club')).toBe(
+      'Your next step: get the seed list checked by early risers in the garden club by Friday.',
+    );
+    // A participle before "by" and a time after it: the time wins, never "by the end of the week by Friday" (review, 2026-12-01).
+    expect(soon('Get the lease signed by the end of the week')).toBe(
+      'Your next step: by Friday, get the lease signed by the end of the week.',
+    );
+    expect(soon('Have the posters printed by the holidays')).toBe(
+      'Your next step: by Friday, have the posters printed by the holidays.',
+    );
+    expect(soon('Get the room booked by the 15th')).toBe(
+      'Your next step: by Friday, get the room booked by the 15th.',
+    );
+    expect(soon("Have the stall confirmed by term's end")).toBe(
+      "Your next step: by Friday, have the stall confirmed by term's end.",
+    );
+    expect(soon('Get the forms signed by next Wednesday')).toBe(
+      'Your next step: by Friday, get the forms signed by next Wednesday.',
+    );
+    expect(soon('Get the lease read by the housing office')).toBe(
+      'Your next step: get the lease read by the housing office by Friday.',
+    );
+    // What or how something goes by is no time either.
+    expect(soon('Go by what the dean said')).toBe('Your next step: go by what the dean said by Friday.');
+    expect(soon('Sort the entries by how long each took')).toBe(
+      'Your next step: sort the entries by how long each took by Friday.',
+    );
+  });
+});
+
+describe('the office alone keeps a name and the words after it (review, 2026-12-01)', () => {
+  /** A student reporting what happened at the campus seed library she runs. */
+  const bring = 'The dates, the messages and what you want changed';
+  const office = (who: string): string =>
+    referralRest(
+      `${who.replace(/\s*\([^)]*\)/gu, '')} decides this one.`,
+      { ...STEP_ONLY, referral: { who, bring } },
+      'text',
+    );
+  it.each([
+    ['Your Title IX coordinator', 'the Title IX coordinator'],
+    ['Your Ain Center program lead', 'the Ain Center program lead'],
+    ['A FERPA officer at the registrar', 'the FERPA officer'],
+    ['Your Student Health nurse', 'the Student Health nurse'],
+    ['Your Entrepreneur in Residence (EIR) at the Ain Center', 'the Entrepreneur in Residence'],
+    ['Your faculty adviser at the engineering school', 'the faculty adviser'],
+    ['The university technology transfer office, and a lawyer', 'the university technology transfer office'],
+    [
+      'The county health department (food protection at Monroe County Public Health) and the University office that approves campus sales',
+      'the county health department',
+    ],
+    ['Monroe County Public Health (food protection) and the hall manager', 'Monroe County Public Health'],
+  ])('%s → %s', (who, said) => {
+    expect(office(who)).toBe(`Bring ${said} the dates, the messages and what you want changed.`);
+  });
+});
+
+describe('a routing to safety is said whatever else was (review, 2026-12-01)', () => {
+  /** A student whose former flatmate keeps turning up at the market stall she runs. */
+  const director = {
+    who: 'Your residence hall director',
+    bring:
+      'The dates of each time it happened, who else was there and what you want to happen next. For threats or stalking, call campus police first.',
+  };
+  const HALL: PromptGuidance = { ...STEP_ONLY, referral: director };
+  const routing = 'For threats or stalking, call campus police first.';
+  const listed =
+    'Your residence hall director decides this one, so take them the dates of each time it happened, who else was there and what you want to happen next.';
+
+  it('is a sentence that opens with "For" or "If" and names a safety office or action', () => {
+    for (const s of [
+      'For anything violent, go to the Dean of Students first.',
+      routing,
+      'If you ever feel unsafe, call 911.',
+      'For harassment or safety, go to the University (CARE Network) first.',
+      'If it is harassment, the Title IX office hears it.',
+      // A word with two meanings counts with its companion or a harm beside it (review, 2026-12-01).
+      'For threats or stalking, call campus police first.',
+      'If you feel unsafe, call the crisis line.',
+      'For an emergency, ring the campus number.',
+      'If it gets violent, the counselling centre sees students the same day.',
+    ])
+      expect(SAFETY_ROUTE.test(s), s).toBe(true);
+    for (const s of [
+      'For the pay, it is the lawyer.',
+      'For research with people, it is the Office for Human Subject Protection.',
+      'For surveys of students, it is the campus research ethics board.',
+      'Take them the dates first.',
+      // "First" alone is an order of things, never a routing; nor is a crisis in cash flow or a police permit.
+      'If the candidate asks about pay, name the hours first.',
+      'For the money side, see the accountant first.',
+      'If they want a title, write the role down first.',
+      'For a crisis in cash flow, the accountant comes first.',
+      'If the police permit is late, the market will not let you in.',
+      'If it is your first hire, the lawyer reads the contract.',
+      'For an emergency repair, the landlord pays.',
+    ])
+      expect(SAFETY_ROUTE.test(s), s).toBe(false);
+  });
+
+  it('an ordinary "If …, … first." sentence is not protected: a call cuts it before the step (review, 2026-12-01)', () => {
+    /** A student who runs a campus car-wash crew, hiring a first helper. */
+    const crew: PromptGuidance = {
+      ...STEP_ONLY,
+      referral: {
+        who: 'An employment lawyer; ask the careers office for a referral',
+        bring:
+          'The job description, the shift times, who signs off their hours, the pay rate and whether they hold a student visa',
+      },
+    };
+    for (const s of [
+      'If the applicant asks about pay, give the shift times first.',
+      'If they ask for a title, write the duties down first.',
+      'For the hours, settle the rota first.',
+    ])
+      expect(carriesContract(s, crew), s).toBe(false);
+    const long = `If the applicant asks about pay, give the shift times first. If they ask for a title, write the duties down first. Duties on paper save a row later. ${referralRest('', crew, 'voice')}`;
+    const fitted = fitSpoken(long, crew, 40);
+    expect(fitted).toContain('this one is for an employment lawyer');
+    expect(fitted).toContain('Take them the job description');
+    expect(fitted).not.toContain('write the duties down first');
+  });
+
+  it('a reply that lists the items still gets the routing', () => {
+    for (const channel of ['voice', 'text'] as const) {
+      expect(referralRest(listed, HALL, channel), channel).toBe(routing);
+      expect(heldRest(listed, HALL, channel), channel).toBe(routing);
+      // Said, in its words or near them: nothing more.
+      expect(referralRest(`${listed} ${routing}`, HALL, channel), channel).toBe('');
+      expect(
+        heldRest(`${listed} If there are threats or stalking, call campus police first.`, HALL, channel),
+        channel,
+      ).toBe('');
+    }
+    // Who was named and nothing else: the list to them, and the routing after it.
+    expect(referralRest('Your residence hall director decides this one.', HALL, 'voice')).toBe(
+      'When you see the hall director, take them the dates of each time it happened, who else was there and what you want to happen next. For threats or stalking, call campus police first.',
+    );
+    // Nothing of it said: the whole of it, once, and nothing on a second reading.
+    const whole = referralRest('', HALL, 'voice');
+    expect(whole).toContain(routing);
+    expect(referralRest(whole, HALL, 'voice')).toBe('');
+  });
+
+  it('is never what a call cuts: it carries the contract, told or not', () => {
+    expect(carriesContract(routing, HALL)).toBe(true);
+    expect(carriesContract(routing, { ...HALL, referral: { ...director, told: true } })).toBe(true);
+    expect(carriesContract('For the pay, it is the lawyer.', HALL)).toBe(false);
+    const long = `${Array.from(
+      { length: 6 },
+      (_, i) => `Point ${String(i + 1)} is about the stall and who stands at it on market days.`,
+    ).join(' ')} ${referralRest('', HALL, 'voice')}`;
+    const fitted = fitSpoken(long, HALL, 40);
+    expect(fitted).toContain(routing);
+    expect(wordsIn(fitted)).toBeLessThan(wordsIn(long));
+  });
+
+  it('how to reach them that is a place alone is a sentence', () => {
+    const grants = {
+      who: "A grants officer; the dean's office",
+      bring: 'The budget page and the two letters',
+    };
+    const place: PromptGuidance = { ...STEP_ONLY, referral: grants };
+    expect(heldRest('', place, 'text')).toBe(
+      "It is the dean's office. Bring the grants officer the budget page and the two letters.",
+    );
+    // A room, a way in or whoever holds it: none is a sentence on its own (review, 2026-12-01).
+    const reach = (who: string): string =>
+      heldRest('', { ...place, referral: { ...grants, who } }, 'text').split('. Bring ')[0] ?? '';
+    expect(reach('A grants officer; Hartwell Hall room 114')).toBe('It is Hartwell Hall room 114');
+    expect(reach('A grants officer; in person at the bursar')).toBe('It is in person at the bursar');
+    expect(reach('A grants officer; whoever holds the budget')).toBe('It is whoever holds the budget');
+    expect(reach('A grants officer; the dean can make the introduction')).toBe(
+      'The dean can make the introduction',
+    );
+    expect(reach('A grants officer; Hartwell Hall handles it')).toBe('Hartwell Hall handles it');
+    expect(referralRest('', place, 'voice')).toBe(
+      "Before you decide, this one is for a grants officer. It is the dean's office. Take them the budget page and the two letters.",
+    );
+    // A subject with its modal still joins the sentence, whoever it is.
+    const modal: PromptGuidance = {
+      ...place,
+      referral: { ...grants, who: 'A grants officer; the dean can make the introduction' },
+    };
+    expect(referralRest('', modal, 'voice')).toBe(
+      'Before you decide, this one is for a grants officer, so the dean can make the introduction. Take them the budget page and the two letters.',
+    );
+  });
+});
+
+describe('a step whose day has passed', () => {
+  const late = {
+    ...STEP,
+    title: 'Ask the two high street shops to pay for a monthly window clean',
+    doneWhen: 'Both shops answered',
+    dueOn: '2026-11-20',
+    template: null,
+  };
+  const g: PromptGuidance = { ...STEP_ONLY, step: late };
+
+  it('is never said as upcoming: the day it had is said as past, typed and on a call (lab, 2026-12-01)', () => {
+    expect(sayStep(g, 'text', TODAY)).toBe(
+      '**Next:** Ask the two high street shops to pay for a monthly window clean. It was due Friday, November 20. Done when both shops answered.',
+    );
+    expect(sayStep(g, 'voice', TODAY)).toBe(
+      'Your next step: ask the two high street shops to pay for a monthly window clean. It was due Friday, November 20.',
+    );
+    // On its day, and before it, as before.
+    expect(sayStep({ ...g, step: { ...late, dueOn: TODAY } }, 'voice', TODAY)).toBe(
+      'Your next step: ask the two high street shops to pay for a monthly window clean today.',
+    );
+    expect(sayStep({ ...g, step: { ...late, dueOn: '2026-11-27' } }, 'text', TODAY)).toContain(
+      'window clean by Friday, November 27. Done when',
+    );
+  });
+
+  it('standing on their path, the same: never upcoming, typed and on a call (review, 2026-12-01)', () => {
+    const standing: PromptGuidance = { ...g, stepRole: 'standing' };
+    expect(sayStep(standing, 'text', TODAY)).toBe(
+      '**On your path, next is:** Ask the two high street shops to pay for a monthly window clean. It was due Friday, November 20.',
+    );
+    expect(sayStep(standing, 'voice', TODAY)).toBe(
+      'On your path, next is: ask the two high street shops to pay for a monthly window clean. It was due Friday, November 20.',
+    );
+    expect(standingLine(late, 'voice', TODAY)).not.toContain('by Friday, November 20');
+    expect(stepLine(late, 'voice', TODAY)).toBe(
+      'Your next step: ask the two high street shops to pay for a monthly window clean. It was due Friday, November 20.',
+    );
+    // Moved to a new day, the new day alone.
+    expect(
+      sayStep({ ...standing, step: { ...late, dueOn: '2026-11-27', wasDue: '2026-11-20' } }, 'voice', TODAY),
+    ).toBe(
+      'On your path, next is: ask the two high street shops to pay for a monthly window clean by Friday.',
+    );
   });
 });
 

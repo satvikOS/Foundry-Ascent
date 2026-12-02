@@ -734,8 +734,13 @@ export function renderGuidance(
   }
   // A push is answered with who decides already: said once.
   if (g.referral !== null && !answersWho(g)) {
+    // Heard, a label and a list sound like a form being read (lab, 2026-12-01): on a call it is one sentence of the writer's.
+    // The data keeps its shape on both channels: the mock reply (testing/path-reply.ts) reads who and what to bring from it.
+    const heard = voice
+      ? ' Heard, not read: say who decides and what to take in one natural sentence of your own words, never as a list or a label.'
+      : '';
     lines.push(
-      `<referral>A qualified person decides this. Say who, and what to bring, once: ${line(g.referral.who, 160)}. Bring: ${line(g.referral.bring, 240)}. Then help them prepare; never decide it yourself.</referral>`,
+      `<referral>A qualified person decides this. Say who, and what to bring, once: ${line(g.referral.who, 160)}. Bring: ${line(g.referral.bring, 240)}. Then help them prepare; never decide it yourself.${heard}</referral>`,
     );
   }
   lines.push(`</${PATH_TAG}>`);

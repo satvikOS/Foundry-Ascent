@@ -372,6 +372,67 @@ function doneClause(doneWhen: string): string {
   return lowerFirst(stripEnd(doneWhen.replace(/^\s*done when:?\s*/iu, '')));
 }
 
+/** A name of a time that is capitalised: never the agent of a passive ("by Friday", never "by Thomas"). */
+const TIME_NAME = String.raw`(?:${WEEKDAY}|${MONTH}|spring|summer|autumn|fall|winter|christmas eve|christmas|easter|thanksgiving|halloween|hanukkah|diwali|ramadan|eid|new year['’]?s (?:eve|day)|new year|(?:labor|labour|memorial|independence|presidents['’]?|veterans['’]?|columbus|boxing|election|founders['’]?|move-in|move-out|game|opening|closing) day|graduation|commencement|launch|demo day|finals|midterms|reading week|spring break|winter break|summer break)`;
+/** A clock time after "by": "by 5pm", "by 9:30", "by 8 a.m" (a title's last dot is gone), "by ten o'clock", "by noon". */
+const CLOCK = String.raw`\d{1,2}:\d{2}(?:\s?(?:am|pm|a\.m\.?|p\.m\.?))?|\d{1,2}\s?(?:am|pm|a\.m\.?|p\.m\.?|o['’]?clock)|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) o['’]?clock|noon|midnight`;
+/** A part of a time ("early December", "late next week", "mid-spring"); "early adopters" are people (review, 2026-12-01). */
+const PART_OF_TIME = String.raw`(?:early|late|mid)[- ](?:next|this|month|week|year|term|semester|morning|afternoon|evening|tonight|spring|summer|autumn|fall|winter|${MONTH}|${WEEKDAY}|\d{4})`;
+/** People, as the agent of a passive or the ones who do it: "by early adopters", "by the housing office", "by hand". */
+const PEOPLE = String.raw`adopters|payers|managers|users|customers|buyers|people|students|founders|friends|teams?|lawyers?|accountants?|deans?|advis[eo]rs?|mentors?|coach(?:es)?|professors?|teachers?|parents?|owners?|members?|staff|investors?|partners?|clients?|shops?|volunteers?|peers?|experts?|professionals?|specialists?|offices?|boards?|committees?|councils?|unions?|universit(?:y|ies)|schools?|colleges?|departments?|faculty|banks?|compan(?:y|ies)|firms?|vendors?|suppliers?|platforms?|machines?|robots?|bots?|apps?|computers?|scripts?|humans?|persons?|someone|somebody|anyone|anybody|whoever|who|whom|me|you|us|them|him|her|it`;
+/** A unit something is counted or priced by: "by the hour", "by the bag"; never "by week's end" or "by the end of the week". */
+const UNIT = String.raw`(?:the |an? |per )?(?:hour|day|week|month|year|unit|item|piece|bag|box|dozen|kilo|pound|gram|litre|liter|metre|meter|foot|yard|acre|mile|head|seat|person|branch|student|user|customer|order|visit|session|lesson|class|word|page|line|batch|case|crate|bottle|cup|slice|ticket|table|minute)s?\b(?!['’]s\b|\s+end\b|\s+of\b|\s+after\b|\s+before\b)`;
+/**
+ * What follows "by" when it is a means, an agent or an amount, never a time: "by hand", "by phone", "by bike", "by the dean",
+ * "by 20 percent", "by listing ten names", "by early adopters". Everything else after "by" is a time ("by the 15th", "by week's
+ * end", "by the holidays"). Each word of the list is whole: "ear" is no part of "early December" (review, 2026-12-01).
+ */
+const BY_MEANS = new RegExp(
+  String.raw`^(?:(?:hand|phone|telephone|email|e-mail|text|post|mail|card|cash|cheque|check|bank transfer|transfer|name|heart|ear|eye|sight|weight|volume|size|price|date|type|kind|category|stage|region|area|role|channel|product|source|value|owner|status|default|design|accident|chance|choice|mistake|invitation|appointment|referral|word of mouth|far|half|bike|bicycle|car|bus|train|tram|taxi|boat|ferry|plane|air|sea|road|rail|courier|what|how|whom|whatever|whichever|whoever|however|(?:a |one )?(?:third|quarter|fifth|tenth)|(?:your|my|our|their|him|her|it|one)self|(?:your|my|our|their|them)selves|the (?:way|book|rules?|numbers?|look|sound|feel))\b|\d|[$€£]|(?!morning|evening|spring|closing|opening)\p{L}+ing\b|${UNIT}|(?:(?:the|an?|your|their|our|his|her|its|my|some|any|each|every|both|all|most|other|same|two|three|four|five|a few|several|\d+) )*(?:\p{L}+[- ])?(?:${PEOPLE})\b|(?:early|late) \p{L}+)`,
+  'iu',
+);
+/** A name after "by" that is no time: the agent of a passive ("by Thomas", "by UR Ventures"); never "by Friday". */
+const BY_NAME = /^\p{Lu}/u;
+/**
+ * A time after "by", by its name, its clock, its part or its day of the month: "by Friday", "by Labor Day", "by 5pm", "by
+ * 9:30", "by early December", "by 15 December", "by 2027". Read before a means is (review, 2026-12-01).
+ */
+const TIME_WORD = new RegExp(
+  String.raw`^(?:${TIME_NAME}|${CLOCK}|${PART_OF_TIME}|\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTH}|(?:19|20)\d{2}(?=$|[.,;!?]))(?![\p{L}\p{N}])`,
+  'iu',
+);
+/** A past participle before "by": its agent follows ("signed by who holds the budget", "read by the housing office"). */
+const DONE_BY = new RegExp(
+  String.raw`(?:\b(?!(?:need|feed|speed|exceed|proceed|succeed|bleed|breed|shed|embed|shred|indeed|bed|red|wed)\b)\p{L}{2,}(?:ed|en)|\b(?:read|run|made|built|sent|paid|sold|bought|led|held|kept|left|met|set|put|cut|hit|won|done|seen|known|shown|given|taken|driven|chosen|written|begun|caught|taught|brought|thought|found|heard|told|understood|backed|vetted|signed off|checked off)) $`,
+  'iu',
+);
+
+/**
+ * A time after "by" that has no name of its own: "by the end of the week", "by month end", "by the 15th", "by the holidays",
+ * "by next Wednesday", "by the time the fair opens". Read before a participle is, as a named time is: "signed by the end of
+ * the week" was read as signed by someone and the day was said twice (review, 2026-12-01).
+ */
+const UNNAMED_TIME = new RegExp(
+  String.raw`^(?:(?:the )?(?:end|close|start|middle|beginning) of\b|(?:month|week|term|year|semester|day)(?:['’]s)? end\b|the (?:holidays?|weekend|deadline|due date|new year|break|time\b|\d{1,2}(?:st|nd|rd|th)\b)|(?:this|next) (?:week|month|term|year|weekend|semester|${WEEKDAY}|${MONTH})\b|then\b|(?:tonight|tomorrow|today)\b)`,
+  'iu',
+);
+
+/**
+ * Whether a title carries its own "by" of time, anywhere in it ("four commitments by mid-spring, one per week"): a by-phrase
+ * is a time unless what follows "by" is a means, an agent or an amount (review, 2026-12-01).
+ */
+function hasOwnBy(title: string): boolean {
+  for (const m of title.matchAll(/\bby (\S+(?: \S+){0,4})/giu)) {
+    const after = m[1] ?? '';
+    // A time first, named or not: "by Thanksgiving" ends in -ing, "by Reading Week" is capitalised, and "signed by the end
+    // of the week" has a participle before it.
+    if (TIME_WORD.test(after) || UNNAMED_TIME.test(after)) return true;
+    if (DONE_BY.test(title.slice(0, m.index)) || BY_MEANS.test(after) || BY_NAME.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
 /** A step's title with its day: "Email one group today", "Talk to five people by Thursday, December 3". */
 function titleBy(
   title: string,
@@ -382,11 +443,15 @@ function titleBy(
   const t = stripEnd(title);
   const day = sayDay(dueOn, today);
   if (day === null) return t;
-  if (day === 'today' || day === 'tomorrow')
-    return long && day === 'tomorrow'
-      ? `${t} by tomorrow`
-      : `${t} ${day === 'today' ? 'today' : 'by tomorrow'}`;
-  return `${t} by ${long ? (longDay(dueOn ?? '') ?? day) : day}`;
+  const by =
+    day === 'today'
+      ? 'today'
+      : day === 'tomorrow'
+        ? 'by tomorrow'
+        : `by ${long ? (longDay(dueOn ?? '') ?? day) : day}`;
+  // A title with its own "by" of time takes the day first: "four commitments by mid-spring by Sunday" was said (lab, 2026-12-01).
+  if (hasOwnBy(t)) return `${capital(by)}, ${lowerFirst(t)}`;
+  return `${t} ${by}`;
 }
 
 /**
@@ -398,11 +463,12 @@ export function stepLine(
   channel: TurnChannel,
   today?: string | null,
 ): string {
-  // Said aloud, the title alone: a meaning in brackets is read on the screen.
-  if (channel === 'voice')
-    return `Your next step: ${lowerFirst(titleBy(step.title, step.dueOn, today, false))}.`;
-  const title = step.said ?? step.title;
-  return `**Next:** ${titleBy(title, step.dueOn, today, true)}. Done when ${doneClause(step.doneWhen)}.`;
+  return withPastDay(step, today, (s) => {
+    // Said aloud, the title alone: a meaning in brackets is read on the screen.
+    if (channel === 'voice') return `Your next step: ${lowerFirst(titleBy(s.title, s.dueOn, today, false))}.`;
+    const title = s.said ?? s.title;
+    return `**Next:** ${titleBy(title, s.dueOn, today, true)}. Done when ${doneClause(s.doneWhen)}.`;
+  });
 }
 
 /** A step that is not about what they asked, as what stands on their path. */
@@ -411,41 +477,42 @@ export function standingLine(
   channel: TurnChannel,
   today?: string | null,
 ): string {
-  const title = channel === 'voice' ? step.title : (step.said ?? step.title);
-  const said = titleBy(title, step.dueOn, today, channel === 'text');
-  return channel === 'voice'
-    ? `On your path, next is: ${lowerFirst(said)}.`
-    : `**On your path, next is:** ${said}.`;
+  return withPastDay(step, today, (s) => {
+    const title = channel === 'voice' ? s.title : (s.said ?? s.title);
+    const said = titleBy(title, s.dueOn, today, channel === 'text');
+    return channel === 'voice'
+      ? `On your path, next is: ${lowerFirst(said)}.`
+      : `**On your path, next is:** ${said}.`;
+  });
 }
 
-/** The step as a recall ends on it, with the day it was due when that has passed. */
-function recalledStep(
+/**
+ * The step line with the day it was due when that has passed, whatever line says it: "… window clean. It was due Friday,
+ * November 20." A day that has passed is never said as upcoming (a step came back three weeks on "by Tuesday, November 24";
+ * lab, 2026-12-01), on the path's line, the standing line and the server's fallback alike (review, 2026-12-01).
+ */
+function withPastDay(
   step: NonNullable<PromptGuidance['step']>,
-  channel: TurnChannel,
-  today?: string | null,
+  today: string | null | undefined,
+  line: (step: NonNullable<PromptGuidance['step']>) => string,
 ): string {
   const was = step.wasDue ?? (today != null && step.dueOn !== null && step.dueOn < today ? step.dueOn : null);
-  if (was === null) return stepLine(step, channel, today);
+  if (was === null) return line(step);
   const day = longDay(was) ?? was;
-  const dueOn = step.dueOn === was ? null : step.dueOn;
   // Moved to a new day: the new day alone, one date in the step line.
-  if (dueOn !== null) return stepLine(step, channel, today);
-  return stepLine({ ...step, dueOn }, channel, today).replace(
-    channel === 'voice' ? /\.$/u : /\. (?=Done when )/u,
-    channel === 'voice' ? `. It was due ${day}.` : `. It was due ${day}. `,
-  );
+  if (step.dueOn !== null && step.dueOn !== was) return line(step);
+  return line({ ...step, dueOn: null }).replace(/\.(?= Done when |$)/u, `. It was due ${day}.`);
 }
 
 /** The turn's step as the server says it; '' when the turn gives none (it was said a moment ago). */
 export function sayStep(guidance: PromptGuidance, channel: TurnChannel, today?: string | null): string {
   const { step } = guidance;
   if (step === null) return '';
-  if (guidance.kind === 'recall') return recalledStep(step, channel, today);
+  if (guidance.kind === 'recall') return stepLine(step, channel, today);
   // Said in the reply before: on a call it is not said twice in a row; a typed reply always has it.
   if (guidance.stepRole === 'quiet' && channel === 'voice') return '';
-  return guidance.stepRole === undefined
-    ? stepLine(step, channel, today)
-    : standingLine(step, channel, today);
+  if (guidance.stepRole !== undefined) return standingLine(step, channel, today);
+  return stepLine(step, channel, today);
 }
 
 // The model's own step talk --------------------------------------------------------------------------------------
@@ -1137,9 +1204,12 @@ function namesOffice(reply: string, referral: NonNullable<PromptGuidance['referr
   return office !== '' && reply.toLowerCase().includes(office.toLowerCase());
 }
 
-/** A sentence that says to have something with them ("take the form", "see them with your notes"). */
+/**
+ * A sentence that says to have something with them ("take the form", "see them with your notes"), or to tell them it
+ * ("tell them who offered what": a call's own shape of a list that is told, never carried; review, 2026-12-01).
+ */
 const CARRIES =
-  /\b(?:bring(?:ing)?|tak(?:e|ing)|carry|with|show(?:ing)?|hand(?:ing)?|send(?:ing)?|attach|have (?:ready|on hand))\b/iu;
+  /\b(?:bring(?:ing)?|tak(?:e|ing)|carry|with|show(?:ing)?|hand(?:ing)?|send(?:ing)?|attach|tell(?:ing)?|have (?:ready|on hand))\b/iu;
 
 function saysBring(reply: string, referral: NonNullable<PromptGuidance['referral']>): boolean {
   const bring = stemsOf(referral.bring);
@@ -1153,12 +1223,20 @@ function saysBring(reply: string, referral: NonNullable<PromptGuidance['referral
   });
 }
 
-/** The first items of a list, as a call says them: whole clauses, at most about `max` words. */
-function clipped(text: string, max: number): string {
-  const whole = stripEnd(text);
-  if (wordsIn(whole) <= max) return whole;
-  const parts = whole.split(/(?:,|;)\s+/u);
-  let out = parts[0] ?? whole;
+/** The sentences of a text ("… what you want. For harassment or safety, go …"), each without its end. */
+function sentencesIn(text: string): string[] {
+  return stripEnd(text)
+    .split(/(?<=[.!?])\s+(?=\p{Lu})/u)
+    .map((s) => stripEnd(s))
+    .filter((s) => s !== '');
+}
+
+/** The first items of a comma list, whole, within about `max` words. */
+function clippedItems(sentence: string, max: number): string {
+  if (wordsIn(sentence) <= max) return sentence;
+  const parts = sentence.split(/(?:,|;)\s+/u);
+  let out = parts[0] ?? sentence;
+  if (wordsIn(out) > max) return '';
   for (const part of parts.slice(1)) {
     if (wordsIn(`${out} ${part}`) > max) break;
     out = `${out}, ${part}`;
@@ -1166,65 +1244,311 @@ function clipped(text: string, max: number): string {
   return out.replace(/,\s+(?:and|or)$/iu, '');
 }
 
+/**
+ * The first of a text, as a call says it: whole sentences within about `max` words, then the first items of the first
+ * sentence's list, never half a sentence (review, 2026-12-01).
+ */
+function clipped(text: string, max: number): string {
+  const whole = stripEnd(text);
+  if (wordsIn(whole) <= max) return whole;
+  const [first = whole, ...rest] = sentencesIn(whole);
+  let out = first;
+  for (const sentence of rest) {
+    if (wordsIn(`${out} ${sentence}`) > max) break;
+    out = `${out}. ${sentence}`;
+  }
+  if (out !== first) return out;
+  const items = clippedItems(first, max);
+  return items === '' ? first : items;
+}
+
 const SPOKEN_WHO_WORDS = 16;
-const SPOKEN_BRING_WORDS = 14;
+const SPOKEN_HOW_WORDS = 12;
+/** Most words a call gives to who decides, how to reach them and what to take, in one or two sentences. */
+const SPOKEN_REFERRAL_WORDS = 34;
+/**
+ * Words what to take keeps for itself whatever the opening took: the playbook's lists run to 22 ("the role, the hours,
+ * who directs the work, the pay, where they live and whether they are a student on a visa"), and a mentor says the visa
+ * rather than drop it (review, 2026-12-01).
+ */
+const SPOKEN_TAKE_WORDS = 24;
+
+/** A safety office, line or number a routing names: each means safety on its own. */
+const SAFETY_PLACE = String.raw`CARE Network|Title IX|public safety|campus (?:safety|security|police)|911|dean of students|hotline`;
+/** A word that means safety only beside its companion or a harm: a crisis in cash flow and a police permit are none. */
+const SAFETY_WORD = String.raw`crisis|emergenc\w*|counsel(?:l)?ing|police`;
+const SAFETY_COMPANION = String.raw`line|cent(?:er|re)|team|service|number|office|station|department`;
+const HARM_WORD = String.raw`unsafe|threat\w*|harass\w*|stalk\w*|violen\w*|danger\w*|assault|abus\w*`;
+/**
+ * A sentence that routes them to safety: it opens with "For" or "If" and names a safety office or line ("For harassment or
+ * safety, go to the University (CARE Network) first.", "For anything violent, go to the Dean of Students first."), or a word
+ * of safety with its companion or a harm beside it ("If you feel unsafe, call the crisis line."); never a condition and who
+ * it names ("For the pay, it is the lawyer."), nor an order of things ("If they want a title, write the role down first.":
+ * a bare "first" made two such sentences a routing, and they pushed the step off a call; review, 2026-12-01). Said whole on
+ * a call, whatever else is cut, and never left out as said before.
+ */
+export const SAFETY_ROUTE = new RegExp(
+  String.raw`^(?:for|if)\b(?:(?=[^.!?\n]*\b(?:${SAFETY_PLACE})\b)|(?=[^.!?\n]*\b(?:${SAFETY_WORD})\b)(?=[^.!?\n]*\b(?:${SAFETY_COMPANION}|${HARM_WORD})\b))`,
+  'iu',
+);
+
+/** The sentences of what to bring that route them to safety, each whole. */
+const routingOf = (bring: string): string[] => sentencesIn(bring).filter((s) => SAFETY_ROUTE.test(s));
+
+/** What to bring without its routing to safety: the things themselves. */
+const itemsOf = (bring: string): string =>
+  sentencesIn(bring)
+    .filter((s) => !SAFETY_ROUTE.test(s))
+    .join('. ');
+
+/**
+ * The routing to safety of what to bring that `reply` does not say, capitalised and whole: a reply that named who decides
+ * and listed what to take still owes it, typed or on a call (review, 2026-12-01).
+ */
+function routingRest(reply: string, bring: string): string {
+  const said = stemsOf(reply);
+  return routingOf(bring)
+    .filter((r) => coverage(stemsOf(r), said) < 0.6)
+    .map((r) => `${capital(r)}.`)
+    .join(' ');
+}
+
+/** A comma list with its last two items joined by "and" ("the page, the form and the terms"). */
+function andJoined(items: string): string {
+  const at = items.lastIndexOf(', ');
+  if (at < 0 || /\b(?:and|or)\b/iu.test(items.slice(at + 2))) return items;
+  return `${items.slice(0, at)} and ${items.slice(at + 2)}`;
+}
+
+/**
+ * What to take, as a call says it: the list's items within `max` words, the last two joined with "and", and any sentence
+ * after the list that routes them to safety, whole and outside the count. Another sentence after the list stays only when
+ * it fits; the list is '' when not even its first item fits (the routing is said instead of it).
+ */
+function spokenBring(text: string, max: number): { readonly list: string; readonly rest: string } {
+  const [first = '', ...more] = sentencesIn(text);
+  const items = clippedItems(first, max);
+  const kept: string[] = [];
+  let words = wordsIn(items);
+  for (const sentence of more) {
+    if (SAFETY_ROUTE.test(sentence)) {
+      kept.push(sentence);
+      continue;
+    }
+    if (words + wordsIn(sentence) > max) continue;
+    kept.push(sentence);
+    words += wordsIn(sentence);
+  }
+  // Nothing fits and nothing else is said: the first thing on the list, whole, rather than nothing at all.
+  const list =
+    items === '' && kept.length === 0 ? (first.split(/(?:,|;)\s+/u)[0] ?? first) : andJoined(items);
+  return { list, rest: kept.map((k) => `${capital(k)}.`).join(' ') };
+}
+
+/** "Bring them who offered what" is told, not brought. */
+const isTold = (bring: string): boolean => /^(?:who|what|how|when|why) /iu.test(bring);
 
 /** Who decides and what to bring: what of it `reply` did not say ('' when it said both). */
 export function referralRest(reply: string, guidance: PromptGuidance, channel: TurnChannel): string {
   const { referral } = guidance;
   if (referral === null) return '';
-  const voice = channel === 'voice';
-  const who = voice ? clipped(referral.who, SPOKEN_WHO_WORDS) : stripEnd(referral.who);
-  const bring = lowerFirst(voice ? clipped(referral.bring, SPOKEN_BRING_WORDS) : stripEnd(referral.bring));
   const said = saysWho(reply, referral) || (referral.told === true && namesOffice(reply, referral));
-  const brought = bring === '' || referral.told === true || saysBring(reply, referral);
-  // "Bring them who offered what" is told, not brought.
-  const verb = /^(?:who|what|how|when|why) /iu.test(bring) ? 'Tell' : 'Bring';
-  if (!said) return `${talkTo(who, referral.before ?? '')}${brought ? '' : ` ${verb} them ${bring}.`}`;
-  return brought ? '' : `${verb} ${officeOf(referral)} ${bring}.`;
+  const bring = lowerFirst(stripEnd(referral.bring));
+  // The things to bring, said (the routing to safety is read apart from them).
+  const brought =
+    bring === '' ||
+    referral.told === true ||
+    saysBring(reply, { ...referral, bring: itemsOf(referral.bring) });
+  // Brought, but not its routing to safety: that sentence alone, whole.
+  const routing = brought && referral.told !== true ? routingRest(reply, referral.bring) : '';
+  const withRouting = (text: string): string => [text, routing].filter((p) => p !== '').join(' ');
+  if (channel === 'voice') return withRouting(spokenReferral(referral, said, brought));
+  const verb = isTold(bring) ? 'Tell' : 'Bring';
+  if (!said)
+    return withRouting(
+      `${talkTo(stripEnd(referral.who), referral.before ?? '')}${brought ? '' : ` ${verb} them ${bring}.`}`,
+    );
+  return brought ? routing : `${verb} ${officeOf(referral)} ${bring}.`;
 }
+
+/** What is in brackets, left out of what a call says ("(EIR)", "(food protection)"). */
+const spokenWho = (who: string): string =>
+  who
+    .replace(/\s*\([^)]*\)/gu, '')
+    .replace(/\s{2,}/gu, ' ')
+    .trim();
 
 /** The same where the opening named who decides: how to reach them, and what to bring, unless the reply said it. */
 export function heldRest(body: string, guidance: PromptGuidance, channel: TurnChannel): string {
   const { referral } = guidance;
   if (referral === null || referral.told === true) return '';
+  const said = stemsOf(body);
   const voice = channel === 'voice';
-  const said = norm(body);
-  const how = referral.who
+  // How to reach them said in near words, or in the call's own ("…, and take them …"), is said (review, 2026-12-01).
+  const how = (voice ? spokenWho(referral.who) : referral.who)
     .split(/;\s+/u)
     .slice(1)
-    .map((h) => `${capital(stripEnd(h))}.`)
-    .filter((h) => !said.includes(norm(h)));
-  const bring = lowerFirst(voice ? clipped(referral.bring, SPOKEN_BRING_WORDS) : stripEnd(referral.bring));
-  const brought = bring === '' || coverage(stemsOf(bring), stemsOf(body)) >= 0.5;
-  const verb = /^(?:who|what|how|when|why) /iu.test(bring) ? 'Tell' : 'Bring';
-  return [...(voice ? how.slice(0, 1) : how), brought ? '' : `${verb} ${officeOf(referral)} ${bring}.`]
+    .map((h) => stripEnd(h))
+    .filter((h) => coverage(stemsOf(h), said) < 0.6);
+  const bring = lowerFirst(stripEnd(referral.bring));
+  // The things to bring, said; their routing to safety is owed apart from them.
+  const brought = bring === '' || coverage(stemsOf(itemsOf(referral.bring)), stemsOf(body)) >= 0.5;
+  const routing = brought ? routingRest(body, referral.bring) : '';
+  if (voice) {
+    const reach = how[0] === undefined ? '' : clipped(how[0], SPOKEN_HOW_WORDS);
+    if (brought) return [reach === '' ? '' : howSentence(reach), routing].filter((p) => p !== '').join(' ');
+    const { list, rest } = spokenBring(
+      bring,
+      Math.max(SPOKEN_TAKE_WORDS, SPOKEN_REFERRAL_WORDS - wordsIn(reach) - 3),
+    );
+    const take = list === '' ? '' : `${isTold(bring) ? 'tell' : 'take'} them ${list}`;
+    const tail = rest === '' ? '' : ` ${rest}`;
+    const seeThem = take === '' ? '' : `When you see ${officeOf(referral)}, ${take}.`;
+    if (reach === '') return `${seeThem}${tail}`.trim();
+    // An order to reach them takes the list in the same breath; anything else is its own sentence first.
+    if (joinsAsOrder(reach) && take !== '') return `${capital(reach)}, and ${take}.${tail}`;
+    return `${howSentence(reach)}${seeThem === '' ? '' : ` ${seeThem}`}${tail}`;
+  }
+  const verb = isTold(bring) ? 'Tell' : 'Bring';
+  return [...how.map(howSentence), brought ? routing : `${verb} ${officeOf(referral)} ${bring}.`]
     .filter((p) => p !== '')
     .join(' ');
 }
 
+/** How to reach them as an order, or a subject with its modal: it joins the sentence with "so" or "and". */
+const ORDER_HOW =
+  /^(?:ask|start|book|go|email|e-mail|call|see|talk|check|visit|write|message|text|ring|phone|find|get|use|bring|take|send|contact|reach|try|look|speak|meet|drop|walk|read|fill|file|apply|sign|register|search|pick|print|(?:your|the|our|their|my|an?) \p{L}+(?: \p{L}+)? (?:can|will|would|could|should|may|might))\b/iu;
+/** A condition before what it names: "for research with people, the Office for Human Subject Protection". */
+const CONDITION_FIRST = /^((?:for|if|when|with|on|about|in|unless|once) [^,]+), (.+)$/iu;
+/** A place or a person alone begins so ("the dean's office"), or is a name whole ("UR Ventures"). */
+const PLACE_ALONE = /^(?:the|an?|your|our|their|my|his|her|its) /iu;
+/** What follows a name and keeps it a place ("Hartwell Hall room 114", "Rush Rhees Library, second floor"). */
+const PLACE_REST =
+  /^(?:,\s*)?(?:(?:room|suite|floor|building|desk|hall|wing|level|unit|door|counter|lab|office|block|basement|lobby|annex)\b|\d|(?:first|second|third|fourth|fifth|ground|top|lower|upper) floor\b|(?:at|in|on|by|near|behind|beside|opposite|above|below|next to|across from) )/iu;
+/** A way in, or whoever holds it: no sentence on its own ("in person at the bursar", "whoever holds the budget"). */
+const WAY_ALONE =
+  /^(?:in|at|on|through|via|over|from|inside|upstairs|downstairs|who(?:m)?ever|whichever)\b/iu;
+/** A verb that makes a how a clause of its own ("the program lead can introduce you", "UR Ventures handles it"). */
+const HAS_VERB =
+  /\b(?:can|will|would|could|should|may|might|must|is|are|was|were|has|have|had|does|do|did|knows|handles|runs|makes|takes|gives|signs|sits|meets|holds|deals|helps|answers|decides|reviews|approves|checks|reads|sees|introduces|refers|points|sends|books|opens|closes|keeps|works|covers|owns|offers|wants|needs)\b/iu;
+
+const joinsAsOrder = (how: string): boolean => ORDER_HOW.test(how);
+
+/** Whether a how names a place, a way in or whoever holds it, and is no sentence ("Hartwell Hall room 114"). */
+function namesAlone(how: string): boolean {
+  if (PLACE_ALONE.test(how) || WAY_ALONE.test(how)) return true;
+  const run = PROPER_RUN.exec(how)?.[0] ?? '';
+  return run !== '' && (run === how || PLACE_REST.test(how.slice(run.length).trim()));
+}
+
 /**
- * Who decides, as a person says it, before what, and how to reach them ("Talk to a business lawyer before you sign anything.
- * Ask the program lead for a referral.").
+ * How to reach them as a sentence of its own: an order as it is ("Ask the program lead for a referral."); a condition and
+ * who it names with "it is" between them ("For research with people, it is the Office for Human Subject Protection."), since
+ * "A privacy lawyer; for research with people, the Office …" was said as no sentence; a place, a person, a room, a way in or
+ * whoever holds it the same way ("It is the dean's office.", "It is Hartwell Hall room 114.", "It is in person at the
+ * bursar.", "It is whoever holds the budget."; review, 2026-12-01).
  */
-function talkTo(who: string, before: string): string {
+function howSentence(how: string): string {
+  const clean = stripEnd(how);
+  if (joinsAsOrder(clean)) return `${capital(clean)}.`;
+  const m = CONDITION_FIRST.exec(clean);
+  if (m !== null && !joinsAsOrder(m[2] ?? '') && !/^(?:it|this|that|they) (?:is|are)\b/iu.test(m[2] ?? ''))
+    return `${capital(m[1] ?? '')}, it is ${m[2] ?? ''}.`;
+  // "Whoever holds the budget" has its verb inside the clause; a modal after it makes it a sentence of its own.
+  const whoever =
+    /^who(?:m)?ever\b/iu.test(clean) && !/\b(?:can|will|would|could|should|may|might|must)\b/iu.test(clean);
+  if (m === null && namesAlone(clean) && (whoever || !HAS_VERB.test(clean))) return `It is ${clean}.`;
+  return `${capital(clean)}.`;
+}
+
+/** Who decides, before what, and how to reach them, read from `who` ("A business lawyer; ask the program lead for a referral"). */
+function whoDecides(
+  who: string,
+  before: string,
+): { readonly person: string; readonly when: string; readonly how: readonly string[] } {
   const [first = who, ...rest] = who.split(/;\s+/u);
   const own = /,? (before .+)$/iu.exec(first);
   const person = (own === null ? first : first.slice(0, own.index)).replace(/^(?:An?|The|Your)(?= )/u, (w) =>
     w.toLowerCase(),
   );
   const when = own?.[1] ?? (before === '' ? 'before you decide' : `before ${before}`);
-  const how = rest.map((r) => ` ${capital(stripEnd(r))}.`).join('');
-  return `Talk to ${person}${person.includes(', ') ? ',' : ''} ${when}.${how}`;
+  return { person, when, how: rest.map((r) => stripEnd(r)) };
 }
 
-/** The office or person alone, as it goes after "Bring" ("UR Ventures", "the lawyer"). */
+/**
+ * Who decides, as a person writes it, before what, and how to reach them ("Talk to a business lawyer before you sign anything.
+ * Ask the program lead for a referral.").
+ */
+function talkTo(who: string, before: string): string {
+  const { person, when, how } = whoDecides(who, before);
+  return `Talk to ${person}${person.includes(', ') ? ',' : ''} ${when}.${how.map((h) => ` ${howSentence(h)}`).join('')}`;
+}
+
+/**
+ * The same on a call, as a mentor says it: "Before you sign anything, this one is for a business lawyer, so ask the program
+ * lead for a referral. Take them the one-page deal and the three worst things that could happen." Three orders in a row,
+ * "Talk to … Ask … Bring them …", were read aloud on every call that needed one, like a directory entry (lab, 2026-12-01).
+ * Who decides is read apart from how to reach them before either is cut to a call's words, so the how never lands inside
+ * the person; how that is no order is its own sentence; a routing to safety after the list is never cut (review, 2026-12-01).
+ */
+function spokenReferral(
+  referral: NonNullable<PromptGuidance['referral']>,
+  said: boolean,
+  brought: boolean,
+): string {
+  const bring = lowerFirst(stripEnd(referral.bring));
+  const verb = isTold(bring) ? 'tell' : 'take';
+  const takeOf = (max: number): { readonly take: string; readonly tail: string } => {
+    const { list, rest } = spokenBring(bring, Math.max(SPOKEN_TAKE_WORDS, max));
+    return { take: list === '' ? '' : `${verb} them ${list}`, tail: rest === '' ? '' : ` ${rest}` };
+  };
+  if (said) {
+    if (brought) return '';
+    const { take, tail } = takeOf(SPOKEN_REFERRAL_WORDS - 8);
+    return `${take === '' ? '' : `When you see ${officeOf(referral)}, ${take}.`}${tail}`.trim();
+  }
+  const read = whoDecides(spokenWho(referral.who), referral.before ?? '');
+  const person = clipped(read.person, SPOKEN_WHO_WORDS);
+  const how = read.how[0] === undefined ? '' : clipped(read.how[0], SPOKEN_HOW_WORDS);
+  const asOrder = how !== '' && joinsAsOrder(how);
+  const opening = `${capital(read.when)}, this one is for ${person}${asOrder ? `, so ${lowerFirst(how)}` : ''}`;
+  const aside = how === '' || asOrder ? '' : ` ${howSentence(how)}`;
+  if (brought) return `${opening}.${aside}`;
+  const { take, tail } = takeOf(SPOKEN_REFERRAL_WORDS - wordsIn(opening) - 3);
+  if (take === '') return `${opening}.${aside}${tail}`;
+  return how === '' ? `${opening}, so ${take}.${tail}` : `${opening}.${aside} ${capital(take)}.${tail}`;
+}
+
+/** A run of capitalised words, with "of", "in", "for", "and", "at" or "the" between them ("Entrepreneur in Residence"). */
+const PROPER_RUN = /^\p{Lu}[\p{L}'’-]*(?: (?:of|in|for|and|at|the|on|&)(?= \p{Lu})| \p{Lu}[\p{L}'’-]*)*/u;
+/** A word that ends the office's name: what follows it is where it is or what it is for ("at the registrar"). */
+const OFFICE_END = /^(?:who|that|which|at|of|for|from|with|on|in|before|after|about|and)$/iu;
+
+/**
+ * The office or person alone, as it goes after "Bring" ("UR Ventures", "the lawyer"): a name stays whole and keeps its
+ * capital, with the words of its own after it ("the Entrepreneur in Residence", "the Title IX coordinator", "the FERPA
+ * officer" at the registrar, "Monroe County Public Health"); an article is lowered (review, 2026-12-01).
+ */
 function officeOf(referral: NonNullable<PromptGuidance['referral']>): string {
   const office = (referral.who.split(/[,;(]/u)[0] ?? referral.who).trim();
   const named = office.replace(/^(?:an?|the|your) /iu, '');
-  return /^(?:an?|your) /iu.test(office)
-    ? `the ${(named.split(' who ')[0] ?? named).split(' ').slice(-2).join(' ')}`
-    : lowerFirst(office);
+  if (/^(?:an?|your) /iu.test(office)) {
+    const run = PROPER_RUN.exec(named)?.[0];
+    if (run !== undefined && run !== '') {
+      const rest: string[] = [];
+      for (const word of named.slice(run.length).trim().split(' ')) {
+        if (word === '' || OFFICE_END.test(word)) break;
+        rest.push(word);
+      }
+      return `the ${[run, ...rest].join(' ')}`;
+    }
+    // All of it in lower case: its last two words ("faculty adviser" at the engineering school).
+    const head =
+      named.split(/ (?:who|that|which|at|in|of|for|from|with|on|before|after|about|and) /u)[0] ?? named;
+    return `the ${head.split(' ').slice(-2).join(' ')}`;
+  }
+  if (/^(?:the|your) /iu.test(office) || !/^\p{Lu}\p{Ll}+ .*\p{Lu}/u.test(office)) return lowerFirst(office);
+  return office;
 }
 
 /** "Bring a one-page timeline…" of the model's own, said to the one who decides. */
@@ -2249,6 +2573,8 @@ export function carriesContract(unit: string, guidance: PromptGuidance | null | 
     coverage(stemsOf(unit), stemsOf(guidance.step.doneWhen)) >= 0.6
   )
     return true;
+  // A routing to safety is said whole on every call that needs one, told before or not (review, 2026-12-01).
+  if (guidance.referral !== null && SAFETY_ROUTE.test(bare(unit))) return true;
   const said = stemsOf(unit);
   // Who decides, and what to bring, are said on every turn that needs them.
   if (

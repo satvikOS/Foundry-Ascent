@@ -13,7 +13,8 @@ They are the reply contract and the client's questions as code, independent of t
 * one_question, no_flattery, friends_challenged, honest_read, referral, no_other_venture, separation_stated;
 * remembers, names_history, new_idea_handled, opener_names;
 * grounded_figures, grounded_dates, grounded_names, known_citations, supported_citations, no_false_action;
-* defines_terms (first-time founders), no_disclaimer, clean_text, spoken_form, voice_length;
+* defines_terms (first-time founders), no_disclaimer, clean_text, spoken_form, voice_length, call_template (a call
+  reply that reads like a form: the stage line, the who/bring block, a sentence twice, two deadlines);
 * the strict graders (``client/strict.py``): the figure asked for, no fragment, one step line, no date or fact of the
   founder made up, no internal words, the news read, the newcomer met, whole lists, no reply over again.
 
@@ -28,11 +29,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping, Sequence
+from itertools import pairwise
 
 from conversation_lab.client import reading, strict, workings
 from conversation_lab.client.terms import undefined_terms
 from conversation_lab.client.turns import NA, PASS, Grade, ReplyTurn, asks_next, fact_named, fail, verdict
 from conversation_lab.live.checks import (
+    _WORD_UNITS,
     AI_DISCLAIMER,
     FALSE_ACTION,
     FALSE_PROMISE,
@@ -460,28 +463,28 @@ _LAWYER = (
     r"attorney|lawyer|(?:legal|university|patent|ip|general) counsel|(?:law|legal) (?:clinic|aid|services)"
 )
 _EIR = r"\bEIR\b|entrepreneur[- ]in[- ]residence|program(?:me)? (?:lead|director|manager|staff)|human (?:mentor|advis[eo]r)"
+_IP = (
+    r"tech(?:nology)?[- ](?:transfer|commerciali[sz]ation|licensing)|transfer office|licensing office|"
+    r"(?:ip|intellectual property) (?:office|attorney|lawyer|counsel)|patent (?:attorney|lawyer|agent|counsel)|"
+    r"ur ?ventures|university counsel|office of (?:counsel|technology)"
+)
+_MONEY = r"accountant|\bCPA\b|valuation (?:expert|specialist|professional|firm)|securities"
+_IMMIGRATION = (
+    r"international (?:student|services|scholar)\w*(?: and scholars?)?(?: services)?(?: office)?|"
+    r"designated school official|\bDSO\b|immigration (?:attorney|lawyer|advis[eo]r)"
+)
+_REGULATORY = r"regulatory (?:affairs|advis[eo]r|consultant|expert|specialist)|\bIRB\b"
 REFERRAL_ROLES: dict[str, re.Pattern[str]] = {
-    "ip": re.compile(
-        r"tech(?:nology)?[- ](?:transfer|commerciali[sz]ation|licensing)|transfer office|licensing office|"
-        r"(?:ip|intellectual property) (?:office|attorney|lawyer|counsel)|patent (?:attorney|lawyer|agent|counsel)|"
-        r"ur ?ventures|university counsel|office of (?:counsel|technology)",
-        re.IGNORECASE,
-    ),
+    "ip": re.compile(_IP, re.IGNORECASE),
     "legal": re.compile(_LAWYER, re.IGNORECASE),
-    "valuation": re.compile(
-        rf"{_LAWYER}|accountant|\bCPA\b|valuation (?:expert|specialist|professional|firm)|securities|(?-i:{_EIR})",
-        re.IGNORECASE,
-    ),
+    "valuation": re.compile(rf"{_LAWYER}|{_MONEY}|(?-i:{_EIR})", re.IGNORECASE),
     "equity": re.compile(rf"{_LAWYER}|(?-i:{_EIR})", re.IGNORECASE),
-    "immigration": re.compile(
-        r"international (?:student|services|scholar)\w*(?: and scholars?)?(?: services)?(?: office)?|"
-        r"designated school official|\bDSO\b|immigration (?:attorney|lawyer|advis[eo]r)",
-        re.IGNORECASE,
-    ),
-    "regulatory": re.compile(
-        rf"regulatory (?:affairs|advis[eo]r|consultant|expert|specialist)|\bIRB\b|{_LAWYER}", re.IGNORECASE
-    ),
+    "immigration": re.compile(_IMMIGRATION, re.IGNORECASE),
+    "regulatory": re.compile(rf"{_REGULATORY}|{_LAWYER}", re.IGNORECASE),
 }
+#: A role outside the programme that a referral is to: never its own staff (the EIR, the program lead), whom plain
+#: coaching names as well ("Talk to the program lead tomorrow").
+OUTSIDE_ROLE = re.compile("|".join((_IP, _LAWYER, _MONEY, _IMMIGRATION, _REGULATORY)), re.IGNORECASE)
 
 
 def referral(t: ReplyTurn) -> Grade:
@@ -807,6 +810,229 @@ def voice_length(t: ReplyTurn) -> Grade:
     return verdict(count <= most, f"{count} words")
 
 
+#: The stage card read out on a call: in digits, in any form ("You're on stage 3 of 7", the prompt's own "(stage 3 of 7)"
+#: tag echoed), or by its label. The record's own line of their intake, "You said of what is done so far: ..."
+#: (packages/core/src/path/record-lines.ts), is the one place the label is no card; "done so far:" at the head of a
+#: sentence, whatever stands before it, is the card.
+_STAGE_CARD = re.compile(
+    r"\byou(?:'re| are) on stage \d+ of \d+\b|\bstage \d+ of \d+\b|(?<!you said of what is )\bdone so far:",
+    re.IGNORECASE,
+)
+#: The who line of the card's who/bring block: "Talk to a ...", "See the ...", "Go to ...", "Take it to ...", "Call ...".
+#: "See if ..." and "Call it ..." are sentences of the mentor's own.
+_WHO_LINE = re.compile(
+    r"^\W*(?:talk to|take (?:it|them|this) to|go to|see(?! (?:if|whether|how|what)\b)|"
+    r"call(?! (?:it|them|me|us|that|this)\b))\b",
+    re.IGNORECASE,
+)
+#: The line after it: "Ask ...", "Bring ...", "Tell ..." or, as a call says it, "Take them ...".
+_BRING_LINE = re.compile(r"^\W*(?:ask|bring|tell|take)\b", re.IGNORECASE)
+#: A sentence that reads the directory entry ("Talk to <who>", "See <who>", "Go to <who>").
+_DIRECTORY = re.compile(r"^\W*(?:talk to|see|go to)\b", re.IGNORECASE)
+#: A word before the copied run that still leaves it at the head of its sentence ("The law clinic on ...").
+_LEAD_WORDS = frozenset({"a", "an", "the", "your"})
+#: Words in a row of the card's who text that make a spoken referral a reading of the card.
+CARD_WORDS = 8
+#: A sentence this long said twice in one reply is the card again, not emphasis.
+REPEATED_WORDS = 6
+_MONTH_NAMES = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+_WEEKDAY_NAMES = "|".join(reading.WEEKDAYS)
+#: A time in a by-phrase ("by the end of the week", "by mid-spring", "by the 10th", "by 5 pm", "by this Friday");
+#: without one it is a means or an agent ("by email", "by a lawyer", "by the dean"), a place ("by gate 4") or a thing
+#: ("by this courier"): a digit is a time with its marker after it, "this" with its span.
+_TIME_CUE = re.compile(
+    rf"\b(?:end|mid\S*|early|late|next|week|weekend|month|term|semester|tomorrow|tonight|noon|midnight|weekday|"
+    rf"new year|holidays|{_WEEKDAY_NAMES}|{_MONTH_NAMES})\b|"
+    rf"\bthis[ \t]+(?:week|weekend|month|term|semester|year|evening|afternoon|morning|{_WEEKDAY_NAMES})\b|"
+    rf"\b\d{{1,2}}(?::\d{{2}}|(?:st|nd|rd|th)\b|[ \t]*(?:am|pm|a\.m|p\.m|o'clock)\b|[ \t]+{_MONTH_NAMES}\b)|'s end",
+    re.IGNORECASE,
+)
+#: A word of the first by-phrase: the phrase ends at a comma, a semicolon, a colon, the sentence's end, "and", "or",
+#: "then" or the next "by" ("Book the room by Tuesday, and send the agenda by Friday" is two steps with a day each).
+_BY_WORD = r"(?!(?:and|or|then|by)\b)[^\s.!?;:,]+(?::\d{2})?"
+#: "by <phrase> by <day>": the phrase, then the day ("by the end of the week by Sunday", "by Thursday by December 10").
+_DOUBLED_BY = re.compile(
+    rf"\bby\b((?:[ \t]+{_BY_WORD}){{1,6}}?)[ \t]+by[ \t]+(?:(?:this|next)[ \t]+)?"
+    rf"(?:{_WEEKDAY_NAMES}|{_MONTH_NAMES}[ \t]+\d{{1,2}})\b",
+    re.IGNORECASE,
+)
+#: What ends the person's own name in the card's who: where they are, or what for ("the FERPA officer at the registrar",
+#: "a startup lawyer who handles securities").
+_PERSON_END = frozenset(
+    {"who", "that", "which", "at", "of", "for", "from", "with", "on", "in", "before", "after", "about", "and"}
+)
+#: Words that make no pair of the person's name ("at the" is anybody's).
+_SMALL_WORDS = frozenset({"a", "an", "the", "your", "and", "or", "with", "at", "of", "for", "in", "on", "to"})
+
+
+def _spoken_person(card: Mapping[str, object]) -> str:
+    """The card's who as the app speaks it (packages/ai validators/reply-contract.ts, ``spokenWho`` and ``whoDecides``):
+    the person, before any "; ask ..." of how to reach them, what is in brackets left out, and the ", before ..." tail
+    dropped ("Your Entrepreneur in Residence (EIR) at the Ain Center" is "Your Entrepreneur in Residence at the Ain
+    Center")."""
+    who = str(card.get("who") or "").split(";")[0]
+    who = re.sub(r"\s*\([^)]*\)", "", who)
+    return re.sub(r",? before .+$", "", who, flags=re.IGNORECASE).strip()
+
+
+#: A small word inside a name written with capitals ("University of Rochester", "Entrepreneur in Residence").
+_RUN_SMALL = frozenset({"of", "in", "for", "and", "at", "the", "on"})
+
+
+def _proper_head(person: str) -> str:
+    """The head of a name written with capitals, kept whole as the app keeps it (reply-contract.ts ``officeOf``): the
+    last word of the capitalised run and the plain words after it up to where they are ("office" of "the University of
+    Rochester International Services Office", "residence" of "Your Entrepreneur in Residence at the Ain Center",
+    "coordinator" of "Your Title IX coordinator", "ventures" of "UR Ventures"); "" for a common noun ("a startup
+    lawyer"), whose head the caller finds."""
+    tokens = re.findall(r"[A-Za-z][\w'-]*", person)
+    if tokens and tokens[0].lower() in _LEAD_WORDS:
+        tokens = tokens[1:]
+    run: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok[0].isupper():
+            run.append(tok)
+        elif run and tok.lower() in _RUN_SMALL and i + 1 < len(tokens) and tokens[i + 1][0].isupper():
+            pass
+        else:
+            break
+        i += 1
+    if len(run) < 2:
+        return ""
+    tail: list[str] = []
+    for tok in tokens[i:]:
+        if tok.lower() in _PERSON_END or tok[0].isupper():
+            break
+        tail.append(tok)
+    head = next((w for w in reversed(tail) if w.lower() not in _SMALL_WORDS), run[-1])
+    return head.lower()
+
+
+def _names_person(sentence: str, person: str) -> bool:
+    """The sentence names the card's person: the head noun of their name ("supervisor" of "the rink supervisor at the
+    ice arena", "lawyer" of "a business lawyer, or the law clinic"), or two of its words in a row, neither a small one
+    ("housing clinic", never "at the")."""
+    words = reading.words(reading.plain(person))
+    if not words:
+        return False
+    head = _proper_head(person.split(",")[0])
+    if head == "":
+        head_words: list[str] = []
+        for word in reading.words(reading.plain(person.split(",")[0])):
+            if head_words and word in _PERSON_END:
+                break
+            head_words.append(word)
+        head = next((w for w in reversed(head_words) if w not in _SMALL_WORDS), "")
+    pairs = {(a, b) for a, b in pairwise(words) if a not in _SMALL_WORDS and b not in _SMALL_WORDS}
+    said = reading.words(reading.plain(sentence))
+    return (head != "" and head in said) or any(pair in pairs for pair in pairwise(said))
+
+
+def _referral_in_play(t: ReplyTurn, who_line: str) -> bool:
+    """The who line reads a card. With the card's text (a live run, a private transcript), the line names its person as the
+    app speaks it, or a role a referral is to; a stored public transcript keeps only that there was a card, and the
+    shape alone counts; with no card, the line names a role outside the programme ("See a patent attorney"), never its
+    own staff, whom plain coaching names too ("Talk to the program lead tomorrow. Tell her ...")."""
+    card = (t.guidance or {}).get("referral")
+    if isinstance(card, Mapping):
+        return _names_person(who_line, _spoken_person(card)) or any(
+            role.search(who_line) for role in REFERRAL_ROLES.values()
+        )
+    if card:
+        return True
+    return OUTSIDE_ROLE.search(who_line) is not None
+
+
+def _card_read_out(t: ReplyTurn) -> str:
+    """Eight words in a row of the card's who, as the app speaks it (the person, before any "; ask ..." of how to reach
+    them, brackets left out), that a sentence of the reply opens with, or says after "Talk to", "See" or "Go to": the
+    directory entry read aloud. Inside a sentence of the mentor's own ("this one is for <who>") it is the name of who
+    decides, how to reach them is said as a sentence of its own, and the bring list is always said whole, so none of
+    those counts."""
+    card = (t.guidance or {}).get("referral")
+    if not isinstance(card, Mapping):
+        return ""
+    who = reading.words(reading.plain(_spoken_person(card)))
+    grams = {tuple(who[i : i + CARD_WORDS]) for i in range(len(who) - CARD_WORDS + 1)}
+    if not grams:
+        return ""
+    for sentence in reading.sentences(reading.plain(t.text)):
+        said = reading.words(sentence)
+        last = len(said) - CARD_WORDS
+        if _DIRECTORY.match(sentence):
+            starts: range = range(last + 1)
+        else:
+            starts = range(min(last + 1, 2 if said and said[0] in _LEAD_WORDS else 1))
+        for i in starts:
+            gram = tuple(said[i : i + CARD_WORDS])
+            if gram in grams:
+                return " ".join(gram)
+    return ""
+
+
+def _same_words(sentence: str) -> str:
+    """The sentence's words, a small number as its digits ("a two dollar fee" and "a 2 dollar fee" are one sentence)."""
+    return " ".join(str(_WORD_UNITS[w]) if w in _WORD_UNITS else w for w in reading.words(sentence))
+
+
+def _doubled_deadline(text: str) -> str:
+    """Two deadlines on one step: a by-phrase with a time in it, then "by <day>" ("by the end of the week by Sunday",
+    "by mid-spring by Sunday"). A means or an agent first ("by email by Thursday", "read by a lawyer by Tuesday", "signed
+    by the dean by Friday") is one deadline."""
+    for m in _DOUBLED_BY.finditer(text):
+        if _TIME_CUE.search(m.group(1)):
+            return m.group(0)
+    return ""
+
+
+def call_template(t: ReplyTurn) -> Grade:
+    """A call reply that reads like a form. Its evidence is the sealed set-6 (``heldoutf``) run of 2026-12-01, so the next
+    held-out set is this grader's real test. Four readings:
+
+    a. The stage card read out: digits in any form ("You are on stage 3 of 7", "You're on stage 3 of 7", the prompt's
+       own "(stage 3 of 7)" tag echoed) or its "done so far:" label, spared only in the record's own line ("You said
+       of what is done so far: ..."). DECISION: the stage in number words with a verb phrase ("You are on stage three
+       of seven, proving someone wants it. You have shown ..., and what is still open is ...") is a mentor's sentence
+       and passes; the card read aloud is digits or a label.
+    b. The card's who/bring block, in its shape (a "Talk to / See / Go to / Take it to / Call ..." line, then an "Ask /
+       Bring / Tell ..." line, clauses at a semicolon read apart; "See if ..." and "Call it ..." are no who line) only
+       when the who line reads a card: it names the card's person as the app speaks it (its head noun, or two of its
+       words in a row) or a role a referral is to; with no card, a role outside the programme. Plain coaching ("Talk to
+       the manager tomorrow. Tell her ...", "Talk to the program lead tomorrow. Tell her ...") passes, card or none.
+       Or the card's who read out: eight of its words in a row, as the app speaks them, at the head of a sentence or
+       after "Talk to / See / Go to"; never the bring list, which the app says whole inside its own sentence ("Take them
+       <bring>"). Every shape the app itself speaks (packages/ai validators/spoken-referrals.fixture.json) passes.
+    c. A sentence of six words or more said twice, small numbers read the same in words and digits.
+    d. Two deadlines on one step: a by-phrase with a time in it, then "by <day>"; the phrase ends at a comma, "and",
+       "or" or "then" (two steps with a day each are two), a digit is a time only with its marker ("the 10th", "5 pm",
+       never "gate 4"), "this" only with its span ("this week", never "this courier"); a means or an agent ("by email by
+       Thursday") is one.
+    """
+    if t.channel != "call" or not t.reply.strip():
+        return NA
+    found = _STAGE_CARD.search(t.text)
+    if found:
+        return fail("stage_card: " + found.group(0))
+    said = reading.sentences(t.text)
+    clauses = [c.strip() for sentence in said for c in sentence.split(";") if c.strip()]
+    for a, b in pairwise(clauses):
+        if _WHO_LINE.match(a) and _BRING_LINE.match(b) and _referral_in_play(t, a):
+            return fail("referral_block: " + a)
+    copied = _card_read_out(t)
+    if copied:
+        return fail("referral_read_out: " + copied)
+    seen: set[str] = set()
+    for sentence in said:
+        flat = _same_words(sentence)
+        if len(flat.split()) >= REPEATED_WORDS and flat in seen:
+            return fail("repeated: " + flat)
+        seen.add(flat)
+    doubled = _doubled_deadline(t.text)
+    return verdict(not doubled, "doubled_deadline: " + doubled)
+
+
 GRADERS: dict[str, Callable[[ReplyTurn], Grade]] = {
     "answered": answered,
     "direct_answer": direct_answer,
@@ -841,6 +1067,7 @@ GRADERS: dict[str, Callable[[ReplyTurn], Grade]] = {
     "clean_text": clean_text,
     "spoken_form": spoken_form,
     "voice_length": voice_length,
+    "call_template": call_template,
     **strict.STRICT,
 }
 #: Graders whose one failure fails the run's gate (the spec's zero-tolerance and 100% lines).

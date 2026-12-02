@@ -304,7 +304,11 @@ export function saysStanding(reply: string): boolean {
   return /\bon your path,? (?:the |your )?next(?: step| item)? is\b/i.test(reply);
 }
 
-/** The step in one written line, as the reply contract writes it ("**Next:** Talk to five people by Friday. Done when …"). */
+/**
+ * The step in one written line, as the reply contract writes it ("**Next:** Talk to five people by Friday. Done when …").
+ * Both lines carry `@foundry/ai`'s one rule for a day that has passed ("… It was due Friday, November 20."): the server's
+ * fallback never says it as upcoming (review, 2026-12-01).
+ */
 export function writtenStepLine(
   step: NonNullable<PathPromptGuidance['step']>,
   today: string,

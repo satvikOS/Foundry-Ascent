@@ -667,4 +667,17 @@ describe('what the decision asks of the first sentence', () => {
       said({ step, lead: { text: 'Start.\n\n1. Who: [person]\n2. Problem: [what]', voice: 'Start.' } }),
     ).not.toContain('Template "Five lines"');
   });
+
+  it('on a call, who decides is asked for as one sentence of the writer’s own, never a list or a label (lab, 2026-12-01)', () => {
+    const referral = { who: 'UR Ventures, the office', bring: 'the form' };
+    const call = renderGuidance({ ...SERVICE_OR_PRODUCT, referral }, 'voice', { today: TODAY });
+    expect(call).toContain(
+      '<referral>A qualified person decides this. Say who, and what to bring, once: UR Ventures, the office. Bring: the form. Then help them prepare; never decide it yourself. Heard, not read: say who decides and what to take in one natural sentence of your own words, never as a list or a label.</referral>',
+    );
+    const typed = said({ referral });
+    expect(typed).toContain(
+      '<referral>A qualified person decides this. Say who, and what to bring, once: UR Ventures, the office. Bring: the form. Then help them prepare; never decide it yourself.</referral>',
+    );
+    expect(typed).not.toContain('one natural sentence');
+  });
 });

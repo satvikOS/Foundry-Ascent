@@ -51,6 +51,7 @@ import {
   smallerOf,
   statedIdea,
   statesNeed,
+  templateNotTheirs,
   type Commitment,
   type MessageReport,
   type Pivot,
@@ -283,6 +284,11 @@ export interface Decision {
   readonly message: boolean;
   /** They ask to have the step's template written out. */
   readonly fills: boolean;
+  /**
+   * They ask for a message to someone the step's template is not written to: the writer drafts it, and the template is
+   * withheld from the turn (an office letter went out as the email to a silent client: lab, 2026-12-01).
+   */
+  readonly misaddressed: boolean;
   /** They ask for the reply just given in other words; null: nothing of it. */
   readonly restates: Restating | null;
   /** They reject what they were just told, and ask nothing else. */
@@ -1105,6 +1111,7 @@ export function decide(input: DecideInput): Decision {
     whenDone: false,
     message: false,
     fills: false,
+    misaddressed: false,
     restates: null,
     rejects: false,
     actsOn: null,
@@ -1216,7 +1223,8 @@ export function decide(input: DecideInput): Decision {
       ? null
       : asksAboutReply(message);
   const rejects = restates === null && input.started && rejectsAdvice(message);
-  const toSend = !recallAsked && !howTo && pivot === null && restates === null && asksMessage(message);
+  const toSend =
+    !recallAsked && !howTo && pivot === null && restates === null && asksMessage(message, told.earlier);
   const result = asksIfGood(message) ? lastResult([...told.record, ...told.earlier]) : null;
   const heldIntent = heldBy(playbook, previous);
   const upset = needsAPerson(message);
@@ -1256,7 +1264,7 @@ export function decide(input: DecideInput): Decision {
     heldIntent !== null &&
     !ownAsk &&
     part === null &&
-    pushesOn(message, heldIntent.holds === true) &&
+    pushesOn(message, heldIntent.holds === true, told.earlier) &&
     (u === null ||
       ((['pushback', 'privacy', 'feelings'].includes(u.kind) ||
         // Nothing else was read in it.
@@ -1680,6 +1688,17 @@ export function decide(input: DecideInput): Decision {
   const ownView = own === null ? null : shownStep(own.view, state);
   const step: ChosenStep | null =
     turn.step === null ? null : { ...turn.step, view: shownStep(turn.step.view, state) };
+  // "Write me the email to the owner" on a step whose template is a letter to an office: theirs is the writer's to draft.
+  // Read under the gate a message is (a coaching turn, no play matched, a step): nowhere else does a template go out.
+  const misaddressed =
+    kind === 'coaching' &&
+    intent === null &&
+    step !== null &&
+    step.view.template !== null &&
+    pivot === null &&
+    restates === null &&
+    (toSend || asksForTemplate(message)) &&
+    templateNotTheirs(step.view.template.title, message, told.earlier);
   const following = turn.offered
     ? playsAfter(now, state, playOf(playbook, turn.step?.view.playId ?? null))
     : followingSteps(now, state, turn.step, 2);
@@ -1740,15 +1759,17 @@ export function decide(input: DecideInput): Decision {
     calc,
     howTo: howTo && carried,
     whenDone: whenDone && carried,
-    message: toSend && step !== null && kind === 'coaching' && intent === null,
+    message: misaddressed || (toSend && step !== null && kind === 'coaching' && intent === null),
     fills:
       step !== null &&
       step.view.template !== null &&
       kind === 'coaching' &&
       pivot === null &&
       restates === null &&
+      !misaddressed &&
       (play === null || play.id === step.view.playId || overview) &&
       asksForTemplate(message),
+    misaddressed,
     restates: kind === 'coaching' && intent === null && !overview && !support ? restates : null,
     rejects: kind === 'coaching' && intent === null && !overview && !support && rejects,
     actsOn,

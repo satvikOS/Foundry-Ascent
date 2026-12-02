@@ -14,6 +14,37 @@ export interface MermaidBlockProps {
   fallback: ReactNode;
 }
 
+/** The words that open the label of the stage they are on in the position card (packages/core/src/path/position.ts). */
+export const HERE_LABEL = 'You are here';
+/** The class that stage's node group carries once drawn: globals.css draws `.fa-diagram .node.fa-here` apart. */
+export const HERE_CLASS = 'fa-here';
+
+/** A node's label as words: Mermaid wraps a long label onto rows (tspan.row), with one tspan a word inside each. */
+function labelOf(node: Element): string {
+  const rows = [...node.querySelectorAll('.label tspan.row')].map((row) => row.textContent);
+  const text = rows.length > 0 ? rows.join(' ') : (node.querySelector('.label')?.textContent ?? '');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The drawn SVG with the stage they are on tagged: each node group whose label opens with {@link HERE_LABEL} gains
+ * {@link HERE_CLASS}. The label is the key, never the shape: the card draws the stage as its one round node, but a
+ * model's own flowchart may hold round nodes too, and those stay plain steps. Markup with no such node comes back as
+ * it was. Read in an inert template, where nothing runs or loads (and it was sanitised already, in render.ts).
+ */
+export function markHere(svg: string): string {
+  const box = document.createElement('template');
+  box.innerHTML = svg;
+  let tagged = 0;
+  for (const node of box.content.querySelectorAll('g.node')) {
+    if (labelOf(node).startsWith(HERE_LABEL)) {
+      node.classList.add(HERE_CLASS);
+      tagged += 1;
+    }
+  }
+  return tagged > 0 ? box.innerHTML : svg;
+}
+
 /**
  * A ```mermaid block in a reply (lazy: this module, and Mermaid after it, load only when a reply holds one). The text
  * is checked against the flowchart subset (`parseFlowchart`) first; anything else, or a failure to draw, shows the
@@ -59,8 +90,9 @@ function FlowchartFigure({ chart, fallback }: { chart: Flowchart; fallback: Reac
   }, [chart]);
 
   const result: Drawing = drawing.chart === chart ? drawing.result : { state: 'drawing' };
+  // The stage they are on is tagged here, on the drawn copy: Mermaid measured its label before the tag existed.
   const markup = useMemo(
-    () => (result.state === 'drawn' ? { __html: withIds(result.diagram.svg, ids) } : null),
+    () => (result.state === 'drawn' ? { __html: withIds(markHere(result.diagram.svg), ids) } : null),
     [result, ids],
   );
 

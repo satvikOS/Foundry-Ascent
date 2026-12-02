@@ -177,14 +177,14 @@ describe('where they stand', () => {
     const { prompt } = turnOf('Can you help me get organized?');
     const text = prompt.lead?.text ?? '';
     expect(text).toMatch(
-      /^\| Stage \| Proven \| Still open \|\n\|---\|---\|---\|\n\| 1 of 7: Pin down the idea \| nothing yet \| /,
+      /^\*\*Stage 1 of 7: Pin down the idea\*\*\n\n\| Proven \| Still open \|\n\|---\|---\|\n\| nothing yet \| /,
     );
     expect(text).toMatch(
-      /\n```mermaid\nflowchart LR\n {2}S1\(You are here: Pin down the idea\)\n {2}S2\[Talk to customers\]/,
+      /\n```mermaid\nflowchart TD\n {2}S1\(You are here: Pin down the idea\)\n {2}S2\[Talk to customers\]/,
     );
     expect(text).toContain('Here it is to fill in, and the [brackets] are yours:');
     expect(text).not.toContain('Start with this');
-    expect(prompt.lead?.voice).toMatch(/^You are on stage 1 of 7, pin down the idea\. /);
+    expect(prompt.lead?.voice).toMatch(/^You are on stage one of seven, pinning down the idea\. /);
     expect(prompt.lead?.voice.split(' ').length).toBeLessThanOrEqual(45);
     expect(prompt.diagnose?.blocking).toMatch(/: nothing shown yet$/);
   });
@@ -230,7 +230,7 @@ describe('where they stand', () => {
     const said = turnOf("I've never ever done this before, can you help me get organized?");
     expect(said.prompt.firstTimeNow).toBe(true);
     expect(said.prompt.lead?.text).toMatch(
-      /^Never having done this is fine: we take it one part at a time\.\n\n\| Stage \|/,
+      /^Never having done this is fine: we take it one part at a time\.\n\n\*\*Stage 1 of 7: /,
     );
     const later = turnOf('Can you help me get organized?', {}, ["I've never done this before"]);
     expect([later.prompt.firstTime, later.prompt.firstTimeNow]).toEqual([true, undefined]);
