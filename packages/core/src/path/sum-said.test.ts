@@ -17,6 +17,9 @@ describe('a figure as a mentor says it', () => {
     ['what comes in at the fair', '$42 comes in at the fair: 6 × $7. That is before any cost.'],
     ['what is left after the wire', '$42 is left after the wire: 6 × $7.'],
     ['what the fair left you', 'The fair left you $42: 6 × $7.'],
+    // "The last night" is which night, not how long it lasts (a call turn read "The last $222 night left…", 2026-12-02).
+    ['what the last night left after the room', 'The last night left $42 after the room: 6 × $7.'],
+    ['what the last fair left you', 'The last fair left you $42: 6 × $7.'],
     ['what one lamp leaves', 'One lamp leaves $42: 6 × $7.'],
     ['what the workshop costs a month', 'The workshop costs $42 a month: 6 × $7.'],
     ['what Ines paid in March', 'Ines paid $42 in March: 6 × $7.'],

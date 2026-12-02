@@ -387,6 +387,20 @@ describe('the gate holds a streamed reply to the contract', () => {
 describe('a call', () => {
   const voice = { spoken: true, spokenWordBudget: SPOKEN_MAX_WORDS, maxUnitChars: 280 } as const;
 
+  // Lab, 2026-12-02, voice: two mid-reply questions went, and the call said "Don't lead with price. Then ask for the next
+  // small commitment". The streamed contract path strips the connective as the whole-reply and typed paths do.
+  it('a statement after a question it left out loses the connective that went on from it', () => {
+    const out = stream(
+      "Don't lead with price. What does she actually need? What problem does it solve for her? Then ask for the next small commitment before you ask for money.",
+      voice,
+    );
+    expect(out.said).not.toContain('What problem does it solve for her?');
+    expect(out.said).toContain(
+      "Don't lead with price. Ask for the next small commitment before you ask for money.",
+    );
+    expect(out.said).not.toContain('Then ask');
+  });
+
   it('keeps the step’s words free, and says it when the reply ran long', () => {
     const long = Array.from(
       { length: 9 },

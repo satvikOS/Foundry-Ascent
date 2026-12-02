@@ -53,9 +53,11 @@ const NOT_WHO =
 const DID = String.raw`(?:have|has|had|already|actually|also|even|then|now|just|did|finally|each|both|all|immediately|happily|really|since|ever|in the end|today|yesterday|who|that|of them|of those|of these|of us)`;
 
 const PAID_VERB = String.raw`(?:paid|bought|purchased|pre-?ordered|ordered|sold|put down (?:a |the |their )?deposits?|left (?:a |the |their )?deposits?)`;
-const SIGNED_VERB = String.raw`signed(?! (?:up|in|off|on|out)\b)`;
+/** A sheet, list or form a name goes on: signing it is a raised hand, not a commitment ("22 people signed the sheet"). */
+const A_SHEET = String.raw`(?:(?:the|an?|our|my|their|his|her|its|this|that|your) )?(?:(?:sign-?up|waiting|wait|mailing|interest|attendance|club) )?(?:sheets?|lists?|forms?|clipboards?|petitions?|rosters?|registers?|posters?|guest ?books?|wait-?lists?)\b`;
+const SIGNED_VERB = String.raw`signed(?! (?:up|in|off|on|out)\b)(?! ${A_SHEET})(?! (?:their|his|her|my|our|your) names?\b)`;
 const YES_VERB = String.raw`(?:said yes|agreed|committed|accepted)`;
-const JOINED_VERB = String.raw`(?:signed up|joined|registered|subscribed|(?:left|gave|entered)(?: (?:me|us))? (?:an?|their|the) (?:emails?|e-mails?|email address(?:es)?|numbers?|contacts?))`;
+const JOINED_VERB = String.raw`(?:signed up|signed ${A_SHEET}|signed (?:their|his|her|my|our|your) names?\b|joined|registered|subscribed|(?:left|gave|entered)(?: (?:me|us))? (?:an?|their|the) (?:emails?|e-mails?|email address(?:es)?|numbers?|contacts?))`;
 const TALK_TO_ME = String.raw`(?:talked|spoke|chatted) (?:to|with) (?:me|us)`;
 
 const SUBJECT_ACTS: readonly (readonly [Act, RegExp])[] = [

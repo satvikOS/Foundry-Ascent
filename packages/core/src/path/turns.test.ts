@@ -3,6 +3,7 @@
  * one the message is about, a smaller step keeps its id, reported work moves the path, the idea and its changes are kept,
  * and who decides is always named.
  */
+import { type Understanding } from '@foundry/ai';
 import { type RiskCategory, type TurnGuidance } from '@foundry/contracts';
 import { type pathRepo } from '@foundry/db';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import { CLIENT_QUESTIONS, PROTOCOL_ASKS } from './playbook/test-fixtures.js';
 import { smallerStep } from './steps.js';
 import { fresh, input, memory, NO_READS, storedStep, TODAY, VENTURE_ID } from './testing/inputs.js';
 import { TEST_MODEL } from './testing/meaning.js';
+import { onStep, understood } from './testing/understood.js';
 import { pathTurn } from './turn.js';
 
 const path = (over: Partial<pathRepo.PathRecord> = {}): pathRepo.PathRecord => ({
@@ -918,5 +920,120 @@ describe('how the prompt is told it was found', () => {
       'standing',
       'idea-on-a-page',
     ]);
+  });
+});
+
+describe('"where am I, what do I do now?" names the path’s own step, however the ask was read', () => {
+  const venture = {
+    name: 'PedalPool',
+    stage: 'validation' as const,
+    oneLiner: 'Shared bikes on a dorm rack, unlocked with a student card.',
+    domain: 'services',
+    currentGoal: 'Find out whether a small hold brings bikes back on time.',
+  };
+  /** The path's own step, under way. */
+  const promise = onStep('value-proposition', {
+    id: 'bbbbbbbb-0000-4000-8000-000000000011',
+    status: 'now',
+    dueOn: '2026-11-27',
+    createdAt: '2026-11-18T10:00:00.000Z',
+  });
+  /** The what-next play's own calendar line, offered on an earlier turn and kept at 'later' beside the path's step. */
+  const calendar = onStep('what-next', {
+    id: 'bbbbbbbb-0000-4000-8000-000000000077',
+    status: 'later',
+    criterionId: null,
+    dueOn: '2026-11-30',
+    createdAt: '2026-11-21T10:00:00.000Z',
+  });
+  const reads: pathRepo.PathReads = {
+    ...NO_READS,
+    path: path({ stage: 'validation' }),
+    steps: [promise, calendar],
+    memory: [
+      memory({ type: 'evidence', title: 'One rack in use: 30 rides, 4 bikes back late' }),
+      memory({
+        type: 'decision',
+        title: 'Try a five dollar hold next',
+        attributes: { decided_on: '2026-11-20' },
+      }),
+    ],
+  };
+  const where = 'Where am I on the path, and what do I do now?';
+  const named = understood({
+    kind: 'next',
+    playId: 'what-next',
+    sure: true,
+    ask: 'where she stands and what to do now',
+  });
+  const turnWith = (message: string, understanding: Understanding | null, channel: 'text' | 'voice') =>
+    pathTurn({
+      ...input(
+        message,
+        real({
+          venture,
+          reads,
+          started: true,
+          previousReply: 'Noted.',
+          ...(understanding === null ? {} : { understanding }),
+        }),
+      ),
+      continuity: {},
+      earlierMessages: ['hello'],
+      channel,
+    });
+
+  it.each<[string, string, Understanding | null, 'text' | 'voice']>([
+    ['on a call, the reading naming the what-next play', where, named, 'voice'],
+    [
+      'typed, the reading naming the what-next play',
+      'how far along is PedalPool, and what is my next move',
+      understood({ kind: 'next', playId: 'what-next', sure: true }),
+      'text',
+    ],
+    [
+      'typed, the reading taking it for a question of that play',
+      where,
+      understood({ playId: 'what-next', sure: true }),
+      'text',
+    ],
+    ['on a call, with no reading', where, null, 'voice'],
+  ])('%s', (_label, message, understanding, channel) => {
+    const { decision, guidance, prompt } = turnWith(message, understanding, channel);
+    // The path's own step, as it stands: never the calendar line, and nothing offered beside it.
+    expect([decision.step?.view.id, decision.step?.view.status, decision.offered, decision.pathStep]).toEqual(
+      [promise.id, 'now', false, null],
+    );
+    expect(decision.own?.view.id).toBe(promise.id);
+    expect([guidance?.step?.playId, guidance?.pathStep, guidance?.offered]).toEqual([
+      'value-proposition',
+      undefined,
+      undefined,
+    ]);
+    // The step line says it as their next step on both channels, not as what merely stands on the path.
+    expect([prompt.step?.title, prompt.pathStep, prompt.stepRole]).toEqual([promise.title, null, undefined]);
+  });
+
+  it('the calendar line kept at later beside the path’s step is never the path’s own step', () => {
+    const d = at(where, { venture, understanding: named, reads: { ...reads, steps: [calendar, promise] } });
+    expect([d.own?.view.id, d.step?.view.id]).toEqual([promise.id, promise.id]);
+  });
+
+  it('only when the path has no step of its own is the calendar line the turn’s, offered', () => {
+    const met = PLAYBOOK.criteria.map((c) => ({
+      criterionId: c.id,
+      status: 'met' as const,
+      evidence: 'Shown.',
+      stepId: null,
+      sourceSessionId: null,
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    }));
+    const d = at(where, {
+      venture,
+      understanding: named,
+      reads: { ...reads, steps: [calendar], criteria: met },
+    });
+    expect(d.own).toBeNull();
+    expect([d.step?.view.id, d.step?.view.playId, d.offered]).toEqual([calendar.id, 'what-next', true]);
   });
 });

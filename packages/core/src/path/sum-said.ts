@@ -33,6 +33,8 @@ const flat = (text: string): string => text.replace(/\s+/gu, ' ').trim();
 const AUX =
   '(?:would|will|could|can|may|might|must|should|still|now|really|actually|each|have to|has to|had to|need to|needs to|get to|already|only|also|all|just)';
 const COPULA = '(?:is|are|was|were|get|gets|got|be)';
+/** A word that makes the "last" after it an adjective ("the last night"), never the verb ("how long it will last"). */
+const DETERMINER = /^(?:the|this|that|an?|my|our|your|their|his|her|its|each|every|one|very)$/u;
 const VERBS = new Set(
   (
     'left leaves leave brings brought bring costs cost makes made make earns earned earn pays paid pay comes came come keeps kept ' +
@@ -76,7 +78,13 @@ function filled(clause: string, said: string): string | null {
   const words = clause.split(' ');
   const [first = ''] = words;
   if (OPENS.has(first.toLowerCase())) return spaced(said, clause);
-  const at = words.findIndex((w, i) => i > 0 && VERBS.has(w.toLowerCase()));
+  // "The last night", "this last week": a "last" after a determiner names which one, and is not the verb.
+  const at = words.findIndex(
+    (w, i) =>
+      i > 0 &&
+      VERBS.has(w.toLowerCase()) &&
+      !(w.toLowerCase() === 'last' && DETERMINER.test(words[i - 1]?.toLowerCase() ?? '')),
+  );
   // Every word before it is its subject: a long one is a sentence of its own, and nothing is turned.
   if (at < 1 || at > 7) return null;
   const subject = words.slice(0, at).join(' ');

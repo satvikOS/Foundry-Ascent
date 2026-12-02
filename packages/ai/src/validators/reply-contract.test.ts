@@ -39,6 +39,7 @@ import {
   standingLine,
   stepLine,
   subSteps,
+  withoutConnective,
   withoutDeadline,
   StepTalk,
 } from './reply-contract.js';
@@ -1690,4 +1691,85 @@ describe('what telling of an invention does to a patent', () => {
       expect(rulesOnIt(unit, ip)).toBe(false);
     },
   );
+});
+
+describe('a connective that went on from a sentence left out (lab, 2026-12-02)', () => {
+  it.each([
+    [
+      'Then ask for the next small commitment before you ask for money.',
+      'Ask for the next small commitment before you ask for money.',
+    ],
+    ['And then ask for the next small commitment.', 'Ask for the next small commitment.'],
+    ['After that, count who paid.', 'Count who paid.'],
+    ['After which, you name the price.', 'You name the price.'],
+    ['From there, pick one group.', 'Pick one group.'],
+    ['From there — pick one group.', 'Pick one group.'],
+    ['Once that is done, send the note.', 'Send the note.'],
+    ['Once you have that, ask when they pay.', 'Ask when they pay.'],
+    ['Next, choose one group to ask.', 'Choose one group to ask.'],
+    ['Then, ask for the next case.', 'Ask for the next case.'],
+    ['\n\nThen the café pays you.', '\n\nThe café pays you.'],
+  ])('%s → %s', (unit, stripped) => {
+    expect(withoutConnective(unit)).toBe(stripped);
+  });
+
+  // A phrase without a comma after it may open a noun, and "then" may open a condition: cut, the sentence would be cut into
+  // (review, 2026-12-02: "After this week, count who paid you." became "Week, count who paid you.").
+  it.each([
+    'Next week we meet the café owner.',
+    'Then again, the café has not ordered yet.',
+    'Then, and only then, name the price.',
+    'Then and only then do you name the price.',
+    'Ask for the next small commitment.',
+    'The next step is theirs.',
+    'After that call, send the note.',
+    'After that first order lands, ask for a second.',
+    'After this week, count who paid you.',
+    'After which point the café pays.',
+    'Once you have it in writing, sign.',
+    'From there to the café is ten minutes.',
+    // A conjunction after the dash opens a parenthetical (review, 2026-12-02).
+    'Then—and only then—name the price.',
+    'Once that is done — and not before — call them.',
+    'Then — but only once they pay — name the price.',
+    // A question is never cut into.
+    'Then what?',
+    'After that, what would she pay?',
+  ])('stays: %s', (unit) => {
+    expect(withoutConnective(unit)).toBe(unit);
+  });
+
+  it('on the typed path, after a sentence left out: a connective goes, and a phrase that opens a noun stays whole', () => {
+    // "Happy to help with this!" is left out, so the sentence after it had its sentence before it cut.
+    const cut = check('Happy to help with this! Then count who paid you.').repaired ?? '';
+    expect(cut).toMatch(/^Count who paid you\./);
+    expect(cut).not.toContain('Then count');
+    for (const whole of [
+      'After this week, count who paid you.',
+      'Then, and only then, name the price.',
+      'After that call, send the note.',
+    ])
+      expect(check(`Happy to help with this! ${whole}`).repaired ?? '').toMatch(
+        new RegExp(`^${whole.replace(/[.,]/g, '\\$&')}`),
+      );
+  });
+
+  it('a statement after a question that was left out loses its "Then"; after a kept sentence it keeps it', () => {
+    // Two questions: the first is left out (one question, asked last), and "Then" went on from it.
+    const reply =
+      'The price can wait. What does she actually need from you? Then offer the next small commitment before you name a price. Which of those would you try first?';
+    const out = check(reply);
+    expect(out.repaired).not.toBeNull();
+    expect(out.repaired ?? '').not.toContain('What does she actually need from you?');
+    expect(out.repaired ?? '').toContain(
+      'The price can wait. Offer the next small commitment before you name a price.',
+    );
+    expect(out.repaired ?? '').toMatch(/Which of those would you try first\?$/);
+    const kept = check(
+      'The price can wait. Find out what she needs first. Then offer the next small commitment before you name a price.',
+    );
+    expect(kept.repaired ?? '').toContain(
+      'Find out what she needs first. Then offer the next small commitment before you name a price.',
+    );
+  });
 });

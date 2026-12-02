@@ -52,6 +52,12 @@ describe('the number that did it', () => {
     ['Thirty people joined the waitlist.', ['joined:30']],
     ['200 people saw it and 9 left an email address.', ['joined:9/200']],
     ['Two shops signed up.', ['joined:2']],
+    // A name on a sheet, a list or a form is a raised hand; signing terms, a letter or a pilot is a commitment.
+    ['Twenty-two people signed the sheet at our club table.', ['joined:22']],
+    ['14 people signed the list on the clipboard.', ['joined:14']],
+    ['Nine put their names on the sign-up form, and two signed their names twice.', ['joined:2']],
+    ['Two shops signed the consignment terms.', ['signed:2']],
+    ['Three clinics signed a pilot.', ['signed:3']],
     // Talks.
     ['I did eight interviews.', ['talked:8']],
     ['I talked to six people in my hall and four said the windows are small.', ['talked:6']],

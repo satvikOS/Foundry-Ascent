@@ -134,7 +134,16 @@ export function positionCard(
   };
   const proven: string[] = shows.map(provenCell);
   // Facts of their record that no criterion shows yet are what they have too, and first.
-  const own = known.filter((k) => k.trim() !== '' && !proven.some((p) => p.includes(k.slice(0, 20))));
+  // One record told twice (the second a shorter telling of the first) is one row: the longest telling stays.
+  const sameStart = (a: string, b: string): boolean => a.slice(0, 20) === b.slice(0, 20);
+  const own = known
+    .filter((k) => k.trim() !== '' && !proven.some((p) => p.includes(k.slice(0, 20))))
+    .filter(
+      (k, i, all) =>
+        !all.some(
+          (x, j) => j !== i && sameStart(x, k) && (x.length > k.length || (x.length === k.length && j < i)),
+        ),
+    );
   proven.unshift(...own.map((k) => cell(k, CELL_WORDS)));
   const open = decision.missing.map(short);
   // A row for each thing proven or still open; "nothing yet" / "nothing" on the first when a column is empty.

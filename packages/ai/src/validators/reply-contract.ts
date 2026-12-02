@@ -266,6 +266,28 @@ function withoutLead(raw: string): string | null {
   return null;
 }
 
+/**
+ * A connective that goes on from the sentence before it ("Then ask…", "After that, …", "From there, …", "Once that is done,
+ * …"): with that sentence left out, it points at nothing (lab, 2026-12-02: two questions went, and the call said "But don't
+ * lead with price. Then ask for the next small commitment"). "Then" alone goes on to what follows it, with or without a
+ * comma; "Then again" turns rather than goes on, and "Then, and only then," is a condition, not a connective. A phrase
+ * ("After that", "From there", "Once you have it", "Next") counts only with a comma, a colon or a dash after it: without one
+ * its last word may open a noun ("After that call, …", "From there to the café…", "Once you have it in writing, …",
+ * "After this week, …", "Next week…"), and cutting the phrase would cut into the sentence (review, 2026-12-02). A
+ * conjunction right after the separator opens a parenthetical, not what follows ("Then—and only then—name the price.",
+ * "Once that is done — and not before — call them."), so the connective stays; a question ("Then what?") is never cut.
+ */
+const CONNECTIVE_OPEN =
+  /^(\s*)(?:(?:(?:and|so|but) )?then(?! again\b)(?!,?\s*and only then\b)\b(?:[,:;]\s+|\s*[—–]\s*|\s+)|(?:after (?:that|this|which)|from there|once (?:that|this) is done|once you have (?:that|this|it|them|those)|next)\b(?:[,:;]\s+|\s*[—–]\s*))(?=[^\s—–-])(?!(?:and|but|or|nor|yet)\b)/iu;
+
+/** The unit without the connective that went on from a sentence left out, what follows it capitalised; as it is without one. */
+export function withoutConnective(unit: string): string {
+  if (/\?["'”’)\]*_]*\s*$/u.test(unit)) return unit;
+  const m = CONNECTIVE_OPEN.exec(unit);
+  if (m === null) return unit;
+  return `${m[1] ?? ''}${capital(unit.slice(m[0].length))}`;
+}
+
 interface ReadUnit extends TextUnit {
   readonly kind: UnitClass;
 }
@@ -1914,6 +1936,20 @@ function clean(
       leave(u, 'step_talk');
       leaned = true;
       return;
+    }
+    // A connective that went on from the unit right before this one, which was left out or moved ("Then ask…" after a
+    // question asked last): what follows it stands on its own. Never a list item, a template's line, a protected line or a
+    // line of a letter written for them.
+    if (
+      u.kind === 'statement' &&
+      i > 0 &&
+      (kept.at(-1)?.index ?? -1) !== i - 1 &&
+      !isListUnit(raw) &&
+      !isProtectedLine(u.text) &&
+      !isTemplateLine(raw, guidance)
+    ) {
+      const stands = withoutConnective(raw);
+      if (stands !== raw && !letterOpen(source.slice(0, u.start))) raw = stands;
     }
     if (kept.length === 0 && lead.size === 0) raw = withPick(raw, guidance, founderText);
     if (broke && kept.length > 0 && !/^\s*\n/.test(raw)) raw = `\n\n${raw.trimStart()}`;

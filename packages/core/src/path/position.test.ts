@@ -307,7 +307,7 @@ const EDGEWISE = {
   currentGoal: null,
 };
 /** A typed turn about where they stand, and code's card of it. */
-function cardTyped(message: string, over: Partial<PathTurnInput> = {}) {
+function cardTyped(message: string, over: Partial<PathTurnInput> = {}, known: readonly string[] = []) {
   const turnInput: PathTurnInput = {
     ...input(message, { playbook: PLAYBOOK, venture: EDGEWISE, reads: NO_READS }),
     continuity: {},
@@ -316,7 +316,7 @@ function cardTyped(message: string, over: Partial<PathTurnInput> = {}) {
     ...over,
   };
   const turn = pathTurn(turnInput);
-  return { turn, card: positionCard(turnInput, turn.decision) };
+  return { turn, card: positionCard(turnInput, turn.decision, known) };
 }
 /** The Proven cells of a card's table. */
 const provenCells = (text: string): string[] =>
@@ -365,5 +365,24 @@ describe('a cut cell ends on a word that carries something', () => {
     expect(proven).toHaveLength(1);
     expect(proven[0]).toBe(`the user and the payer by name: ${shown}`);
     for (const c of proven) expect(c).not.toMatch(/\b(?:and|or|the|an?|of|to|with|for|in|on|at|by) …$/iu);
+  });
+});
+
+describe('a record told twice is one Proven row', () => {
+  it('keeps the longest telling and drops a shorter one that starts the same way', () => {
+    const long =
+      'six kitchens visited; four said the knives go blunt by Thursday; none was asked about a price';
+    const { card } = cardTyped('Where do I stand?', ON_PAY('The head chef pays; the porters use it.'), [
+      long,
+      'six kitchens visited; four said the knives go blunt by Thursday',
+      'two vans quoted for the route',
+    ]);
+    const proven = provenCells(card.text);
+    expect(proven.filter((c) => c.startsWith('six kitchens visited'))).toHaveLength(1);
+    expect(proven.some((c) => c.startsWith('two vans quoted'))).toBe(true);
+    // The longest telling is the one kept, cut to the cell.
+    expect(proven.find((c) => c.startsWith('six kitchens visited'))).toMatch(
+      /^six kitchens visited; four said the knives go blunt by Thursday(?:;| …)/u,
+    );
   });
 });

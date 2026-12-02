@@ -62,6 +62,7 @@ import {
   contractTail,
   firstUnitVerdict,
   isServerText,
+  isTemplateLine,
   leadText,
   mayRepeat,
   onlyVerdict,
@@ -83,6 +84,7 @@ import {
   sayStep,
   spokenReserve,
   wholeApplies,
+  withoutConnective,
   withoutDeadline,
   TABLE_ROW,
 } from './reply-contract.js';
@@ -96,7 +98,7 @@ import { danglingAsk, danglingLine, echoesThem, readsAgain, refusesUnderLead } f
 import { coverage, stemsOf } from './stems.js';
 import { clampWords, toSpeakable } from './speech.js';
 import { SumFacts, mayHoldSum, sumsUnit } from './sums.js';
-import { findUnitEnd, inOrder, isListUnit, leansBack, withoutFences } from './units.js';
+import { findUnitEnd, inOrder, isListUnit, leansBack, letterOpen, withoutFences } from './units.js';
 
 export { findUnitEnd } from './units.js';
 
@@ -512,6 +514,8 @@ export class SentenceGate {
   #said = '';
   /** The last unit was only a volunteered disclaimer and was dropped: the next one loses a leaning "But". */
   #afterDroppedDisclaimer = false;
+  /** The unit right before the next one in the writer's text was left out: a connective that went on from it goes. */
+  #cutBefore = false;
   /** A greeting the opening line already gave was left out of the reply's start (`greeted`). */
   #droppedGreeting = false;
   /** Stock openers left out of the reply's start (validators/openers.ts). */
@@ -1900,6 +1904,7 @@ export class SentenceGate {
 
   /** A unit the contract leaves out. */
   #leaveOut(reason: 'contract', unit: string): void {
+    this.#cutBefore = true;
     if (/^[ \t]*\n\s*\n/.test(unit)) this.#paragraphLeft = true;
     this.#contractEdits += 1;
     this.#rewritten = true;
@@ -2002,6 +2007,7 @@ export class SentenceGate {
       if (/^[ \t]*\n\s*\n/.test(rawUnit)) this.#paragraphLeft = true;
       this.#rewritten = true;
       this.#contractEdits += 1;
+      this.#cutBefore = true;
       this.#cuts.push({ text: rawUnit.trim(), why });
       this.#keepDropped('contract', rawUnit, why);
       this.#leanedOn = isFalse;
@@ -2082,10 +2088,13 @@ export class SentenceGate {
       before: this.#raw.slice(0, this.#cursor),
       today: this.#options.today,
       spoken: this.#options.spoken === true,
+      cutBefore: this.#cutBefore,
     });
     if (read.cut !== null && !protectedLine)
       return out(read.cut, !['empty', 'said', 'step_line', 'flattery'].includes(read.cut));
     let unit = read.cut === null ? read.text : rawUnit;
+    // The unit stands (wholeUnit read `cutBefore`): the one after it has a kept unit before it.
+    this.#cutBefore = false;
     if (this.#support !== null) {
       const held = supportUnit(unit, this.#support, {
         before: this.#shownSoFar().slice(-400),
@@ -2533,6 +2542,19 @@ export class SentenceGate {
     if (this.#afterDroppedDisclaimer) {
       this.#afterDroppedDisclaimer = false;
       text = withoutLeaningConnector(text);
+    }
+    // A connective that went on from the writer's unit right before this one, which was left out ("Then ask…" after a
+    // question the call does not ask): what follows it stands on its own. Never a server unit, a list item, a template's
+    // line, a protected line or a line of a letter written for them.
+    if (this.#cutBefore && !this.#serverUnit) {
+      this.#cutBefore = false;
+      if (
+        !isListUnit(text) &&
+        !isProtectedLine(text, this.#keepReferrals) &&
+        !isTemplateLine(text, this.#options.guidance) &&
+        !letterOpen(before)
+      )
+        text = withoutConnective(text);
     }
     const split = this.#splitClaim(this.#tail, lead === '' ? ' ' : lead, text, this.#identity);
     if (split === null) return 'identity';

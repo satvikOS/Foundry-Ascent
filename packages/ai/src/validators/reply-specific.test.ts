@@ -379,7 +379,9 @@ describe('a call', () => {
     });
     expect(shown).not.toMatch(/\?/);
     expect(shown).toContain('Ask about the last time a sail tore');
-    expect(shown).toContain('write down their words');
+    // The questions before it went, so "Then write down their words." is said without its "Then".
+    expect(shown).toMatch(/write down their words/i);
+    expect(shown).not.toContain('Then write');
   });
 
   it('a line to say, and one question at the end, stay', () => {

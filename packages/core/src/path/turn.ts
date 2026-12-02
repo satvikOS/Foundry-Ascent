@@ -25,6 +25,7 @@ import { addDays, daySaid, sayDue, sayPast } from './dates.js';
 import { worthAsked } from './asked-sums.js';
 import { deniedGrowth } from './denied.js';
 import {
+  asksThePath,
   concreteFact,
   recordFacts,
   decide,
@@ -524,10 +525,11 @@ function stepRoleOf(
       decision.decidedBy?.step === 'rule' ||
       (named && (decision.referral !== null || u.kind === 'integrity' || fitsAsk(step.view, asked))) ||
       (step.view.playId === u.stepPlayId && u.kind === 'result');
-    // They ask for it, or about it.
+    // They ask for it, or about it ("where am I, what now?" however it was read: the path's own step is its answer).
     if (
       decision.overview ||
       decision.intent === 'what-next' ||
+      asksThePath(input.playbook, decision.play) ||
       (decision.carried && pointsBack(input.message))
     )
       return undefined;

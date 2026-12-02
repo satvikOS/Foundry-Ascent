@@ -7,17 +7,22 @@ import {
   composedAnswer,
   flatters,
   heldRest,
+  isTemplateLine,
   leadText,
   referralRest,
+  repeatsLead,
   rulesOnIt,
   ownStepSaid,
+  saidInLead,
+  withoutConnective,
   withoutDeadline,
   withoutLabel,
   withoutStart,
 } from './reply-contract.js';
 import { saidSentences, saysAgain, type SaidSentence } from './said-before.js';
+import { isProtectedLine } from './social.js';
 import { coverage, stemsOf } from './stems.js';
-import { unitsOf, wordsIn } from './units.js';
+import { isListUnit, letterOpen, unitsOf, wordsIn } from './units.js';
 
 /**
  * A reply the writer wrote whole, of a turn whose message was read (docs/architecture/understand.md): what is cut from it, only
@@ -44,6 +49,51 @@ export interface WholeContext {
   readonly today?: string | null | undefined;
   /** The reply is spoken: the opening and a near repeat of it would both be heard. */
   readonly spoken?: boolean;
+  /** The unit right before this one in the writer's text was cut: a connective that went on from it goes ("Then ask…" → "Ask…"). */
+  readonly cutBefore?: boolean;
+}
+
+/** Letters and digits alone, spaced, as a sentence said is kept: the same reading as `plainly` in said-before.ts (not exported). */
+const letters = (text: string): string =>
+  ` ${text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `;
+
+/**
+ * Whether a unit's words stand, one after the other, in what the server said first or in a sentence said already: said again
+ * whatever its length. A reading by stems cannot see it: "I cannot tell you that." has one content stem, and "I would not pass it
+ * on if I could." one, so neither is a sentence to `saidSentences` nor a repeat to `saysAgain`, and a call said the opening's
+ * first sentence twice (lab, 2026-12-02). A list item never: left out, its list would have a hole.
+ */
+function saidWordForWord(text: string, guidance: PromptGuidance, context: WholeContext): boolean {
+  if (isListUnit(text) || wordsIn(text) < 2) return false;
+  if (saidInLead(text, leadText(guidance, context.spoken === true ? 'voice' : 'text'))) return true;
+  if (wordsIn(text) < 3) return false;
+  const own = letters(text);
+  return context.said.some((s) => s.text.includes(own));
+}
+
+/**
+ * Under an opening that holds the answer for a qualified person (`reading.opened === 'held'`), a unit made of the opening's
+ * words says it again: with two content stems, both the opening's and one of them naming who decides ("No—have a lawyer read
+ * it first." under "Do not say yes or no to that yet: a business lawyer reads it with you first…" has two, below what any
+ * reading by stems counts; lab, 2026-12-02); with three or more, as {@link repeatsLead} reads it. Two common words alone are
+ * too few: the opening holds "call", "read", "talk" and "today" as any opening does, and "Call them today." is advice of the
+ * writer's own (review, 2026-12-02); one stem alone the opening may use in another sense ("Call them." under "…then it is
+ * your call"). A figure of its own, or a question, is something new.
+ */
+function restatesHeld(text: string, guidance: PromptGuidance, context: WholeContext): boolean {
+  if (guidance.reading?.opened !== 'held' || isListUnit(text) || /\?["'”’)\]*_]*\s*$/u.test(text))
+    return false;
+  const held = stemsOf(leadText(guidance, context.spoken === true ? 'voice' : 'text'));
+  const own = stemsOf(text);
+  if (held.size === 0 || own.size < 2) return false;
+  if ([...own].some((w) => /^\d/.test(w) && !held.has(w))) return false;
+  if (own.size > 2) return repeatsLead(text, held);
+  if (coverage(own, held) < 1) return false;
+  const who = stemsOf(guidance.referral?.who ?? '');
+  return [...own].some((w) => who.has(w));
 }
 
 /** The share of a sentence's words another one holds that makes it the same one: an instruction about a fact is none. */
@@ -110,6 +160,8 @@ export function wholeUnit(
   if (
     saysAgain(text, context.said, SAID_WHOLE) ||
     saysFigureAgain(text, guidance) ||
+    saidWordForWord(text, guidance, context) ||
+    restatesHeld(text, guidance, context) ||
     (context.spoken === true && saysOpeningAgain(text, guidance))
   )
     return cut('said');
@@ -118,7 +170,18 @@ export function wholeUnit(
   if (flatters(text)) return cut('flattery');
   if (guidance.reading?.referral == null && DEFERS.test(text)) return cut('defers');
   const undated = withoutDeadline(text, guidance, context.today);
-  return undated !== text && wordsIn(undated) < 3 ? cut('date') : { text: undated, cut: null };
+  if (undated !== text && wordsIn(undated) < 3) return cut('date');
+  // A connective that went on from the unit cut right before it stands on its own ("Then ask…" → "Ask…"); never a list item,
+  // a template's line, a line of a letter written for them or a protected line.
+  const stands =
+    context.cutBefore === true &&
+    !isListUnit(undated) &&
+    !isProtectedLine(undated) &&
+    !isTemplateLine(undated, guidance) &&
+    !letterOpen(context.before)
+      ? withoutConnective(undated)
+      : undated;
+  return { text: stands, cut: null };
 }
 
 /** Why a sentence was cut, as the writer is told it. */
@@ -158,6 +221,9 @@ export function sentencesNeeded(guidance: PromptGuidance, channel: TurnChannel):
   const r = guidance.reading;
   if (r === undefined) return 0;
   if (r.opened === 'sum') return 0;
+  // An opening that holds the answer for a qualified person is the answer: with who decides and the step after it, the writer
+  // owes nothing, and a second draft would only say it again (lab, 2026-12-02: "No—have a lawyer read it first." under it).
+  if (r.opened === 'held') return 0;
   if (leadText(guidance, channel) !== '' || channel === 'voice') return 1;
   const short =
     r.words === true ||

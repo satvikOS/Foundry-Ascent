@@ -61,6 +61,19 @@ describe('what news means', () => {
     expect(of('Only 2 of 30 shops signed up')?.means).toMatch(/^2 of 30 \(6\.7%\) raised/);
   });
 
+  it('a name on a sheet, a list or a form is a raised hand, not a signature (a call turn claimed a commitment)', () => {
+    for (const message of [
+      'Twenty-two people signed the sheet at our club table.',
+      '14 people signed the list on the clipboard.',
+      'Nine signed the interest form at the fair.',
+    ]) {
+      expect(of(message)?.kind, message).toBe('interest');
+      expect(of(message)?.means, message).toContain('raised a hand, and none of that is money yet');
+    }
+    // Signing terms, a letter or a pilot stays a commitment.
+    expect(of('Two shops signed the consignment terms.')?.kind).not.toBe('interest');
+  });
+
   it('what people said: a pattern from half on, with what it does not show', () => {
     expect(of('9 out of 10 people I talked to said they hate the queue')?.means).toBe(
       '9 of 10 (90%) said they hate the queue: more than half is a pattern, so it leads now. It shows the problem, not yet that they would pay to have it gone.',

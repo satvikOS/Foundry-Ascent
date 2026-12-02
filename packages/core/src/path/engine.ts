@@ -1541,7 +1541,14 @@ export function decide(input: DecideInput): Decision {
     // Work of the path they report moves it; a result that finished nothing may have a step of its own.
     (kind !== 'report' ||
       (completes === null && commitment === null && pivot === null && weighed?.namesStep === true));
+  // "Where am I, what do I do now?": the whole path, or the play whose ask that is when the reading names it (the rules
+  // answer its intent with the path and no play; the reading's play has no other intent, so the ask lost its overview and
+  // the play's own calendar line, stored at 'later', was the turn's step, offered beside the path's own: lab, release 28).
+  const whereNow = overview || asksThePath(playbook, play);
   if (newIdea) turn = ideaStep(now) ?? turn;
+  // The step named is the path's own whenever it has one, however the ask was read; the calendar line only when the path
+  // has none (below, the play's step as any ask's).
+  else if (whereNow && own !== null && !recall && pivot === null) turn = { step: own, offered: false };
   else if (byTheReading) {
     const chosen = readStep(now, state, own, {
       u,
@@ -1873,6 +1880,14 @@ function weighedChoice(
     countsPick: option !== null,
     samePick: option !== null && u.choice !== null && contentStems(u.choice.pick).some((w) => words.has(w)),
   };
+}
+
+/**
+ * The play whose ask is where they stand and what to do now ("what next?", "where am I?"): the one the whole-path intent
+ * leads to. Its own step is a calendar line, and never the answer while the path has a step of its own.
+ */
+export function asksThePath(playbook: Playbook, play: Play | null): boolean {
+  return play !== null && playbook.intents.some((i) => i.playId === play.id && i.overview === 'path');
 }
 
 /** An intent of the playbook's that leads to a play: its referral or never-shared one first. */

@@ -7,6 +7,7 @@ import { validateCoachResponse } from './coach-response.js';
 import { checkStep, readNext, splitNext, withFitted } from './fitted-step.js';
 import { SentenceGate } from './sentence-gate.js';
 import { saysLeadAgain } from './reply-contract.js';
+import { saidSentences } from './said-before.js';
 import { isWholeReply, missingOf, repairBrief, wholeUnit } from './whole-reply.js';
 
 /** A potter with one rented kiln, whose message was read: the writer writes the whole reply and its step. */
@@ -812,5 +813,243 @@ describe('a spoken sentence that carries the opening with a condition on it (rev
         before: '',
       }).cut,
     ).toBeNull();
+  });
+});
+
+describe('a sentence of the opening said again word for word (lab, 2026-12-02)', () => {
+  /** A student who sells soup from a cart, asking what another team in the program plans: the opening refuses. */
+  const ASKED = 'Do you know what the other soup cart in the program is planning?';
+  const SENTENCES = [
+    'I cannot tell you that.',
+    'I do not see other founders here, and what they share stays with them, just as your work stays with you.',
+    'I would not pass it on if I could.',
+  ];
+  const lead = { text: SENTENCES.join(' '), voice: SENTENCES.slice(0, 2).join(' ') };
+  const PRIVATE: PromptGuidance = {
+    ...STEP_ONLY,
+    firstTime: false,
+    said: ASKED,
+    lead,
+    reading: {
+      kind: 'question',
+      ask: 'what the other team plans',
+      secondAsk: null,
+      points: [],
+      record: [],
+      avoid: null,
+      opened: 'privacy',
+      referral: null,
+      inOrder: false,
+    },
+  };
+  const NEW =
+    'What you can do is better: talk to ten students at the library steps this week, and ask what they eat on winter evenings.';
+  const run = (
+    draft: string,
+    channel: 'text' | 'voice',
+  ): { readonly text: string; readonly why: string[]; readonly gate: SentenceGate } => {
+    const voice = channel === 'voice';
+    const gate = new SentenceGate({
+      personaName: 'Thomas',
+      mentor: true,
+      otherVentureNames: [],
+      otherVentureCanaries: [],
+      founderText: ASKED,
+      guidance: PRIVATE,
+      today: TODAY,
+      keepDropped: true,
+      knownFigures: ASKED,
+      support: buildSupportIndex({ evidence: [], founderText: ASKED, guidanceText: '' }),
+      ...(voice ? { spoken: true, spokenWordBudget: 70 } : {}),
+    });
+    const units = [...gate.open().units, ...gate.push(draft).units, ...gate.end().units];
+    return {
+      gate,
+      text: units.map((u) => (voice ? u.spoken : u.text)).join(voice ? ' ' : ''),
+      why: gate.trace.dropped.map((d) => d.why ?? d.reason),
+    };
+  };
+
+  it('the unit alone: a copy of a short sentence of the opening is said, whatever its stems; a new sentence stands', () => {
+    const said = saidSentences(lead.text);
+    expect(wholeUnit('I cannot tell you that.', PRIVATE, { said, before: '', spoken: true }).cut).toBe(
+      'said',
+    );
+    expect(wholeUnit('I would not pass it on if I could.', PRIVATE, { said, before: '' }).cut).toBe('said');
+    expect(wholeUnit(NEW, PRIVATE, { said, before: '' }).cut).toBeNull();
+    // A sentence said already in this reply, copied whole or in part, is said too.
+    const shown = saidSentences(
+      'Ask the ten students at the library steps what they eat on winter evenings.',
+    );
+    expect(
+      wholeUnit('Ask the ten students at the library steps.', PRIVATE, { said: shown, before: '' }).cut,
+    ).toBe('said');
+  });
+
+  it('on a call, the first sentence of the opening is not said twice', () => {
+    const out = run(`${SENTENCES[0] ?? ''} ${SENTENCES[1] ?? ''}\n\n${NEW}`, 'voice');
+    expect(out.text.match(/I cannot tell you that\./g)).toHaveLength(1);
+    expect(out.why).toEqual(['said', 'said']);
+    // What is new is left out by the call's word budget (the step's words are kept free), not by a rule: no cut records it.
+    expect(out.gate.spokenFull).toBe(true);
+    expect(out.gate.trace.dropped.map((d) => d.text)).not.toContain(NEW);
+  });
+
+  it('typed, both short sentences of the opening go, and what is new stays', () => {
+    const out = run(`${SENTENCES[0] ?? ''} ${SENTENCES[2] ?? ''}\n\n${NEW}`, 'text');
+    expect(out.text.match(/I cannot tell you that\./g)).toHaveLength(1);
+    expect(out.text.match(/I would not pass it on if I could\./g)).toHaveLength(1);
+    expect(out.text).toContain(NEW);
+    expect(out.why).toEqual(['said', 'said']);
+  });
+});
+
+describe('an opening that holds the answer for a qualified person (lab, 2026-12-02)', () => {
+  /** A student with a supply contract to sign: a lawyer reads it first, and the opening says so. */
+  const ASKED = 'The café sent a year-long supply contract. Do I sign it?';
+  const LEAD = [
+    'Do not say yes or no to that yet: a business lawyer reads it with you first, and then it is your call.',
+    'What you can say today is that it is being read, and which points you want to talk about.',
+  ].join(' ');
+  const READ: Reading = {
+    kind: 'question',
+    ask: 'whether to sign the supply contract',
+    secondAsk: null,
+    points: [],
+    record: [],
+    avoid: null,
+    opened: 'held',
+    referral: 'legal',
+    inOrder: false,
+  };
+  const HELD: PromptGuidance = {
+    ...STEP_ONLY,
+    firstTime: false,
+    said: ASKED,
+    lead: { text: LEAD, voice: LEAD },
+    reading: READ,
+    fit: FIT,
+    referral: {
+      who: 'A business lawyer; ask the program lead for a legal referral',
+      bring: 'The one-page deal and the two worst things that could happen',
+      before: 'you sign anything',
+    },
+  };
+  const NEXT_LINE = 'NEXT: Ask the café when the first case is paid | DONE: They named a day';
+  const run = (
+    draft: string,
+    options: { readonly channel?: 'text' | 'voice'; readonly repair?: boolean } = {},
+  ): { readonly text: string; readonly why: string[]; readonly gate: SentenceGate } => {
+    const voice = options.channel === 'voice';
+    const gate = new SentenceGate({
+      personaName: 'Thomas',
+      mentor: true,
+      otherVentureNames: [],
+      otherVentureCanaries: [],
+      founderText: ASKED,
+      guidance: HELD,
+      today: TODAY,
+      keepDropped: true,
+      knownFigures: ASKED,
+      support: buildSupportIndex({ evidence: [], founderText: ASKED, guidanceText: FIT.title }),
+      repairs: true,
+      callerContinues: true,
+      // The repair pass: the opening was said already, and the second draft goes on from it.
+      ...(options.repair === true ? { leadSaid: true, shownBefore: LEAD } : {}),
+      ...(voice ? { spoken: true, spokenWordBudget: 70 } : {}),
+    });
+    const units = [...gate.open().units, ...gate.push(draft).units, ...gate.end().units];
+    return {
+      gate,
+      text: units.map((u) => (voice ? u.spoken : u.text)).join(voice ? ' ' : ''),
+      why: gate.trace.dropped.map((d) => d.why ?? d.reason),
+    };
+  };
+
+  it('the unit alone: a verdict made of the opening’s words says it again; a sentence with its own words stands', () => {
+    const said = saidSentences(LEAD);
+    expect(wholeUnit('No—have a lawyer read it first.', HELD, { said, before: '' }).cut).toBe('said');
+    expect(wholeUnit('Have a lawyer read it first.', HELD, { said, before: '', spoken: true }).cut).toBe(
+      'said',
+    );
+    expect(
+      wholeUnit('A year is a long time for a first order, and the café has not bought a case yet.', HELD, {
+        said,
+        before: '',
+      }).cut,
+    ).toBeNull();
+    // Under no opening that holds the answer, the same two stems are too few to read as the lead again.
+    expect(
+      wholeUnit(
+        'No—have a lawyer read it first.',
+        { ...HELD, reading: { ...READ, opened: null } },
+        {
+          said,
+          before: '',
+        },
+      ).cut,
+    ).toBeNull();
+    // One stem alone is too few: the opening says "your call" in another sense (review, 2026-12-02).
+    for (const own of ['Call them.', 'Good call.', 'Read it twice.'])
+      expect(wholeUnit(own, HELD, { said, before: '' }).cut).toBeNull();
+    // Two common words of the opening's, neither naming who decides, are advice of the writer's own (review, 2026-12-02).
+    for (const own of ['Call them today.', 'Read the points.', 'Talk to them today.', 'Talk points first.'])
+      expect(wholeUnit(own, HELD, { said, before: '' }).cut, own).toBeNull();
+    // Two words, one of them the decider: the opening again.
+    expect(wholeUnit('Call the lawyer.', HELD, { said, before: '' }).cut).toBe('said');
+    // The opening's own words, one after the other: said, whatever their stems.
+    expect(wholeUnit('It is your call.', HELD, { said, before: '' }).cut).toBe('said');
+  });
+
+  it('the opening carries the answer: a reply with nothing of its own after it is whole', () => {
+    expect(isWholeReply('', HELD, 'text')).toBe(true);
+    expect(isWholeReply('', HELD, 'voice')).toBe(true);
+    expect(isWholeReply('', { ...HELD, reading: { ...READ, opened: null } }, 'text')).toBe(false);
+  });
+
+  it('a repaired reply whose one sentence says the opening again is the opening, who decides and the step', () => {
+    const out = run(`No—have a lawyer read it first.\n${NEXT_LINE}`, { repair: true, channel: 'voice' });
+    expect(out.gate.repair).toBeNull();
+    expect(out.why).toEqual(['said']);
+    expect(out.text).not.toMatch(/have a lawyer read it first/i);
+    expect(out.text).toMatch(/ask the program lead for a legal referral/i);
+    expect(out.text).toMatch(/Your next step: ask the café when the first case is paid/);
+  });
+
+  it('on the first pass the same: no second draft is asked for, and nothing is composed in its place', () => {
+    const out = run(`No—have a lawyer read it first.\n${NEXT_LINE}`);
+    expect(out.gate.repair).toBeNull();
+    expect(out.why).toEqual(['said']);
+    expect(out.text.match(/a business lawyer reads it with you first/g)).toHaveLength(1);
+    expect(out.text).not.toMatch(/have a lawyer read it first/i);
+    expect(out.text).toMatch(/ask the program lead for a legal referral/i);
+    expect(out.text).toMatch(/\*\*Next:\*\* Ask the café when the first case is paid/);
+  });
+});
+
+describe('a connective after a sentence that was cut (lab, 2026-12-02)', () => {
+  it('goes, and what follows it is capitalised, only when the unit before was cut', () => {
+    const g = guidance();
+    const unit = 'Then ask for the next small commitment before you ask for money.';
+    expect(wholeUnit(unit, g, { said: [], before: '', cutBefore: true }).text).toBe(
+      'Ask for the next small commitment before you ask for money.',
+    );
+    expect(wholeUnit(unit, g, { said: [], before: '' }).text).toBe(unit);
+    expect(wholeUnit(unit, g, { said: [], before: '', cutBefore: false }).text).toBe(unit);
+  });
+
+  it('never touches a list item, nor a line of a letter written for them', () => {
+    const g = guidance();
+    expect(
+      wholeUnit('1. Then ask for the next small commitment.', g, { said: [], before: '', cutBefore: true })
+        .text,
+    ).toBe('1. Then ask for the next small commitment.');
+    expect(
+      wholeUnit('Then we can talk about the next case.', g, {
+        said: [],
+        before: 'Hi Sam,\nI am a student looking at how cafés buy their drinks.\n',
+        cutBefore: true,
+      }).text,
+    ).toBe('Then we can talk about the next case.');
   });
 });

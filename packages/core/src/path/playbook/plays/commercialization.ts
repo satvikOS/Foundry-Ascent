@@ -470,7 +470,7 @@ export const COMMERCIALIZATION_PLAYS: readonly Play[] = [
     intents: ['pitch-deck'],
     criteria: ['sales-pitch'],
     answer:
-      'Twelve slides at most, one message each, and the message is the title. Open with the person and the problem, what they do today, your solution and your proof. Then say who you serve first, how many there are and how you get paid. Then the money in one sale, how you reach customers and who you compete with. Close with the team and what you ask for. Proof comes by the fourth slide. If you have no proof, show your test and its date. Build it from your canvas, and let a stranger read only the titles.',
+      'One message per slide, and the message is the title. Open with the person and the problem, what they do today, your solution and your proof. Then say who you serve first, how many there are and how you get paid. Then the money in one sale, how you reach customers and who you compete with. Close with the team and what you ask for. Twelve slides at most, and proof comes by the fourth. If you have no proof, show your test and its date. Build it from your canvas, and let a stranger read only the titles.',
     why: 'The programme suggests about 12 slides and about 10 minutes, so that the problem, solution, audience and team click. Titles that carry the story survive a tired judge.',
     steps: [
       step(
