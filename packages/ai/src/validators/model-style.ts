@@ -99,8 +99,8 @@ const RULE_LINE = /(^|\n)[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*(?=\n|$)/gu;
 // A bold line stays: it labels the list or the template under it.
 const HEADING_ALONE = /^\s*#{1,6}\s+[^\n]{2,80}\s*$/u;
 const STEP_LABEL = /^\s*\*\*\s*(?:next|on your path|done when)\b/iu;
-/** "$X", "X%": a blank written as a letter, which reads as a figure; a bracket is a blank. */
-const LETTER_BLANK = /\$\s?X\b|\bX\s?%|\$\s?\?\?+/gu;
+/** "$X", "Y%": a blank written as a letter, which reads as a figure; a bracket is a blank. */
+const LETTER_BLANK = /\$\s?[NXYZ]\b|\b[NXYZ]\s?%|\$\s?\?\?+/gu;
 
 /** One unit of the writer's, held to what the reply may hold: see the module comment. */
 export function heldStyle(unit: string, ctx: StyleContext): Styled {

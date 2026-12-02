@@ -85,6 +85,11 @@ describe('golden: a supported citation stays', () => {
 });
 
 describe('golden: an unsupported citation loses its marker, and the advice stands', () => {
+  it.each(['[E1].', ' [E1, E2]!', '[E2]'])('removes a citation without a claim: %s', (text) => {
+    expect(unit(text).text).toBe('');
+    expect(unit(text).keysDropped).toBeGreaterThan(0);
+  });
+
   it.each([
     ['Post on Instagram twice a day [E1].', 'Post on Instagram twice a day.'],
     ['Investors care about your team above all [E2].', 'Investors care about your team above all.'],

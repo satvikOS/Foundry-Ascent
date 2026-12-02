@@ -44,6 +44,14 @@ const guidance = (over: Partial<Reading> = {}, more: Partial<PromptGuidance> = {
   fit: FIT,
   ...more,
 });
+
+it('keeps the completion criterion in the server step when the writer numbers it', () => {
+  const context = { said: [], before: '' };
+  expect(wholeUnit('2. **Done when:** the offer is ready to send.', guidance(), context).cut).toBe(
+    'step_line',
+  );
+  expect(wholeUnit('2. Write down how each pilot went.', guidance(), context).cut).toBeNull();
+});
 interface Wrote {
   readonly text: string;
   readonly gate: SentenceGate;

@@ -665,6 +665,9 @@ export function supportUnit(
   const keys = [...unit.matchAll(MARKER)].flatMap((m) =>
     (m[1] ?? '').split(/[,;]/).map((k) => k.trim().toUpperCase()),
   );
+  if (keys.length > 0 && /^[.!?…\s]*$/u.test(bodyOf(unit))) {
+    return { text: '', findings: ['citation_unsupported'], keysDropped: keys.length };
+  }
 
   if (options.protect !== true && !isProtectedLine(unit, true) && !/^\s*(?:```|\|)/.test(unit)) {
     const before = options.before ?? '';

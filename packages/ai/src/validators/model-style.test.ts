@@ -166,6 +166,12 @@ describe('one step, said once', () => {
 });
 
 describe('markup of its own', () => {
+  it('replaces financial placeholders in tables without changing dollar amounts', () => {
+    expect(heldStyle('| $Y | Z% | $30 | $NYSE |', { ...ctx, quoted: true }).text).toBe(
+      '| [amount] | [share] | $30 | $NYSE |',
+    );
+  });
+
   it('a rule across the reply, a heading alone, a blank written as a letter', () => {
     expect(heldStyle('---', ctx).cut).toBe('markup');
     expect(heldStyle('## What the lab owns', ctx).cut).toBe('markup');
