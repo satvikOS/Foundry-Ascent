@@ -73,6 +73,7 @@ import {
   deniesChange,
   repeatsReferral,
   restates,
+  reversesCustomerPickup,
   meansNothing,
   rulesOnIt,
   saidInLead,
@@ -1287,6 +1288,11 @@ export class SentenceGate {
         this.#cursor = end;
         this.#agendaDropped += 1;
         this.#keepDropped('agenda', rawUnit);
+        continue;
+      }
+      if (this.#path?.customerPickup === true && reversesCustomerPickup(rawUnit)) {
+        this.#cursor = end;
+        this.#keepDropped('contract', rawUnit);
         continue;
       }
       const budget = this.#options.replyBudget ?? null;

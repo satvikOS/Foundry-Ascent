@@ -565,8 +565,13 @@ function stepRoleOf(
   return standing;
 }
 
+const OFFERED_PICKUP = /\b(?:offer(?:ing)?|order (?:with|for)) (?:customer )?pick[ -]?up\b/;
+
 function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance {
   const { step, choice, pathStep, calc } = decision;
+  const customerPickup =
+    (decision.planHelp === 'change' || decision.planHelp === 'checklist') &&
+    OFFERED_PICKUP.test(plain(input.message));
   const start = startOf(input, decision);
   const u = decision.reading;
   const personal = u === null ? personalOf(input, decision) : null;
@@ -575,8 +580,13 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
   const terms = ['experienced', 'some'].includes(input.reads.path?.intake?.experience ?? '')
     ? null
     : termsIn([...input.earlierMessages, input.message, ...(input.earlierReplies ?? [])].join('\n'));
-  const plainLead =
-    read === null ? withFigure(input, decision, leadOf(input, decision, start, personal)) : read.lead;
+  const pickupLead = 'Have the customer collect the order at a place and time you agree on.';
+  const orderDetails = 'Confirm what they want, when it will be ready and how they’ll pay.';
+  const plainLead = customerPickup
+    ? { text: `${pickupLead} ${orderDetails}`, voice: `${pickupLead} ${orderDetails}` }
+    : read === null
+      ? withFigure(input, decision, leadOf(input, decision, start, personal))
+      : read.lead;
   // The card is code's, byte for byte: a meaning goes after a word in the prose that follows it, never into a cell or
   // a node (a glossed cell ran to sixteen words: round 2).
   const lead =
@@ -634,6 +644,7 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
   return {
     matched,
     ...(decision.planHelp === undefined ? {} : { planHelp: decision.planHelp }),
+    ...(customerPickup ? { customerPickup: true } : {}),
     ...(stepRole === undefined ? {} : { stepRole }),
     kind,
     brief: briefOf(briefSource(input, decision)),

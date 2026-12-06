@@ -11,6 +11,8 @@ import { escapeData, escapeInline, truncate } from './escape.js';
 export interface PromptGuidance {
   /** A request to change, compare, lay out or explain an operational tactic. */
   readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify' | 'tracking';
+  /** The founder offered a customer collection, so advice must retain the direction of the handoff. */
+  readonly customerPickup?: true;
   readonly kind: 'coaching' | 'report' | 'news' | 'recall' | 'social' | 'rehearsal' | 'new_idea';
   /** Who they are and the venture's story, most decision-relevant first (at most 1,200 characters). */
   readonly brief: string;
@@ -771,6 +773,7 @@ export function renderGuidance(
       planHelp,
       'Use the latest message over earlier plans. Preserve who does what. When a founder offers customers pickup, the customer comes to collect the order at the agreed place. Keep any checklist or example about customer collection. Do not send the founder to the customer or require delivery.',
       'If no duration, date, price or quantity was given, leave it unspecified, including in sample wording. Use the founder’s real details when they matter. Finish when the answer is complete. No formal Next line or closing question.',
+      'When discussing demand, keep a verbal yes, a pickup booking and an actual payment distinct.',
       voice
         ? 'Speak naturally in a few short sentences.'
         : 'Use at most 80 words, in plain, complete lines without bold headings or nested lists.',

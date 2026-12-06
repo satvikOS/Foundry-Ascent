@@ -51,6 +51,32 @@ function stream(text: string, options: Partial<SentenceGateOptions> = {}, size =
 }
 
 describe('the gate holds a streamed reply to the contract', () => {
+  it('keeps customer collection in both streamed and whole advice', () => {
+    const message = 'How do I take an order with pickup?';
+    const lead = 'Have the customer collect the order at the agreed pickup point.';
+    const guidance: PromptGuidance = {
+      ...STEP_ONLY,
+      planHelp: 'checklist',
+      customerPickup: true,
+      lead: { text: lead, voice: lead },
+      step: null,
+    };
+    const draft =
+      'You can drop off the order at their studio. They can drop off the original artwork in advance.';
+    const whole = checkReplyContract({
+      reply: draft,
+      guidance,
+      today: TODAY,
+      channel: 'text',
+      founderText: message,
+    });
+    for (const reply of [stream(draft, { guidance, founderText: message }).text, whole.repaired ?? draft]) {
+      expect(reply).toContain(lead);
+      expect(reply).not.toContain('drop off the order');
+      expect(reply).toContain('drop off the original artwork');
+    }
+  });
+
   it('drops the model’s own step talk as whole blocks, and writes the one step line', () => {
     for (const talk of [
       OWN_NEXT,
