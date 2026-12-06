@@ -203,7 +203,7 @@ export interface AppliedPivot extends Pivot {
 export interface Decision {
   readonly kind: TurnKind;
   /** Help with the founder's choice of tactic, without assigning a new path step. */
-  readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify';
+  readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify' | 'tracking';
   /** A stored step the founder explicitly set aside in their own words. */
   readonly declined?: { readonly step: pathRepo.PathStepRecord; readonly quote: string };
   /** The ask's intent in the playbook's table, `overview` for "get me organized", or null. */
@@ -1069,6 +1069,8 @@ const ALTERNATIVES =
   /\b(?:other|alternative|different) (?:strategies|strategy|approaches|ways|options|tactics)\b|\b(?:any alternatives|what else (?:could|can|should) (?:i|we) (?:try|do))\b|^other [\p{L}-]+ than (?:this|that)[?.!]?$/u;
 const CHECKLIST =
   /\b(?:give(?:me)?|show|write|make|send|need|want|provide|can (?:i|we) (?:get|have))\b[^.!?]{0,55}\bcheck ?li?st\b/;
+const TRACKING =
+  /\bwhat (?:is worth (?:tracking|measuring|recording|logging)|(?:should|do|can) (?:i|we) (?:track|measure|record|log))\b/;
 const EXPLAIN_TACTIC = /^(?:so )?(?:what (?:is|does)|(?:is|was) (?:that|it|this))\b/;
 
 /** Compare a tactic's subject words across instructions and status wording such as "ship" and "shipped". */
@@ -1103,6 +1105,7 @@ function planHelpOf(
   const asks = read?.sure === true && asksFor(said) ? [said, plain(read.ask)] : [said];
   if (asks.some((ask) => ALTERNATIVES.test(ask))) return { planHelp: 'alternatives' };
   if (asks.some((ask) => CHECKLIST.test(ask))) return { planHelp: 'checklist' };
+  if (TRACKING.test(said)) return { planHelp: 'tracking' };
   if (
     EXPLAIN_TACTIC.test(said) &&
     ((on !== null && mentionsTactic(said, on.title)) ||
@@ -1222,7 +1225,8 @@ export function decide(input: DecideInput): Decision {
     referralMatch === null && input.riskCategories.length === 0 && !namesOthers(message)
       ? planHelpOf(input, onRow, u)
       : null;
-  if (planHelp !== null) return { ...base, ...planHelp, kind: 'coaching', own: on };
+  if (planHelp !== null && planHelp.planHelp !== 'tracking')
+    return { ...base, ...planHelp, kind: 'coaching', own: on };
   const report = reportOf(theirs);
   const committed = commitmentOf(theirs, input.today);
   const commitment = isCommitted(committed) ? committed : null;
@@ -1566,6 +1570,21 @@ export function decide(input: DecideInput): Decision {
   }
   const now: StepContext = { ...input, reads };
   const own = currentStep(now, state);
+  // Give the tracking advice they asked for after accounting for any progress they reported.
+  if (planHelp?.planHelp === 'tracking' && pivot === null && referral === null && !support && !newIdea)
+    return {
+      ...base,
+      planHelp: 'tracking',
+      kind: 'coaching',
+      state,
+      stageTitle: titleOf(state),
+      own,
+      report: reported,
+      completes,
+      work: applied === null ? [] : rest,
+      applied,
+      missing: missingOf(state),
+    };
 
   const asks = intent !== null || overview || (byReading && play !== null);
   const news =

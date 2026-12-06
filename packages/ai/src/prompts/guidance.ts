@@ -10,7 +10,7 @@ import { escapeData, escapeInline, truncate } from './escape.js';
  */
 export interface PromptGuidance {
   /** A request to change, compare, lay out or explain an operational tactic. */
-  readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify';
+  readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify' | 'tracking';
   readonly kind: 'coaching' | 'report' | 'news' | 'recall' | 'social' | 'rehearsal' | 'new_idea';
   /** Who they are and the venture's story, most decision-relevant first (at most 1,200 characters). */
   readonly brief: string;
@@ -430,13 +430,15 @@ const WHOLE_LINES: Readonly<Record<TurnChannel, string>> = {
 };
 const PLAN_HELP: Readonly<Record<NonNullable<PromptGuidance['planHelp']>, string>> = {
   change:
-    'They set aside a tactic. Acknowledge that choice and help them use the approach they chose. Keep the business goal and the evidence it needs, but leave the declined tactic out of the plan.',
+    'They set aside a tactic. Acknowledge that choice and help them use the approach they chose. Preserve who does what: if customers pick up an order, do not turn it into delivery. Keep the business goal and leave the declined tactic out of the plan.',
   alternatives:
-    'Give two or three genuinely different ways to reach their current business goal. Compare what each can prove, what it takes and what remains uncertain. Recommend one that fits their stated constraints.',
+    'Give two distinct options in one bullet each. Say what each would test. Finish with your recommendation and why it fits the founder’s constraints. Give each option a complete sentence.',
   checklist:
     'Give the checklist they asked for now, using the facts and constraints they already gave. Separate essential work from optional logistics. Do not ask them to report back before you help.',
   clarify:
     'Answer what the proposed tactic was for in one or two plain sentences. If it is optional, say so. Do not assign work or reopen that decision.',
+  tracking:
+    'Acknowledge what actually happened and answer what to track. Give the few observations that would help them decide what to repeat or improve. Keep a deposit, a completed sale and interest distinct. Do not set a new target or claim the evidence proves more than they reported.',
 };
 /** The last line, which code turns into the step. */
 const NEXT_LINES = [
@@ -610,8 +612,10 @@ export function renderGuidance(
       ? []
       : [
           planHelp,
-          'Use the latest message over earlier plans. Venue, date and delivery channel are choices unless a real constraint makes one essential. Do not invent bookings, timelines, quantities, or requirements. Do not append a formal Next line.',
-          voice ? 'Speak naturally in short sentences.' : 'Use a short list for a checklist or options.',
+          'Use the latest message over earlier plans. Venue, timing and delivery are choices unless the founder gave a requirement. If no duration, date, price or quantity was given, leave it unspecified, including in any sample wording. Do not append a formal Next line or an extra question.',
+          voice
+            ? 'Speak naturally in a few short sentences.'
+            : 'Use at most 80 words. Use plain, complete lines without bold headings or nested lists.',
         ]),
   ];
   for (const h of g.heard ?? [])

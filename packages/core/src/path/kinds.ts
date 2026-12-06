@@ -896,7 +896,7 @@ function timeHad(t: string): { minutes: number; weekly: boolean } | null {
 }
 
 const HAVE_TIME = new RegExp(
-  `\\b(?:i|we) (?:only |just |really )*(?:have|got|get)(?: (?:only|just|about|around|maybe|like|roughly))* ((?:${ONE_OR_N}) ${UNIT}(?: (?:a|per|each|every) (?:week|month|day))?)\\b|\\bmy ((?:${ONE_OR_N}) ${UNIT})\\b`,
+  `\\b(?:i|we) (?:only |just |really )*(?:have|got|get)(?: (?:only|just|about|around|maybe|like|roughly))* (${ONE_OR_N} (?:free |spare )?${UNIT}(?: (?:a|per|each|every) (?:week|month|day))?)\\b|\\bmy (${ONE_OR_N} (?:free |spare )?${UNIT})\\b`,
 );
 
 /** The time they say they have for it, in minutes and in their words ("four hours a week"); null: none said. */

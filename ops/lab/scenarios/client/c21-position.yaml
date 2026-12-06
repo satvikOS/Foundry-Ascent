@@ -294,6 +294,6 @@ scenarios:
         turns:
           - {
               say: 'One illustrator paid a deposit for a frame and picked an appointment. What is worth tracking from this first order?',
-              expect: { history: [demand] },
+              expect: { kind: advice, history: [demand] },
               judge: [relevance, actionability, memory],
             }

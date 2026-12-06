@@ -13,7 +13,7 @@ import { namesStep } from './engine.js';
 
 /** Same shape as `@foundry/ai`'s `PromptGuidance` (prompts/guidance.ts), with the criteria its annotation call reads. */
 export interface PathPromptGuidance {
-  readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify';
+  readonly planHelp?: ai.PromptGuidance['planHelp'];
   readonly kind: 'coaching' | 'report' | 'news' | 'recall' | 'social' | 'rehearsal' | 'new_idea';
   readonly brief: string;
   readonly stage: { readonly title: string; readonly number: number; readonly count: number };
