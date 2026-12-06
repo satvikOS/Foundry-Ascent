@@ -408,10 +408,14 @@ const OUTPUT_RULES = (
     CLAIM_RULES(threshold),
     '- challenge: the single most important assumption or question to confront, or null. The answer may already ask it.',
     ESCALATION_FIELD,
-    (guidance?.step ?? null) === null
-      ? '- next_actions: the next step the answer names, then only what they committed to,'
-      : '- next_actions: the open step first (owner "founder", its title and date), then only what they committed to,',
-    `  each with owner ("founder", "team" or a role), action and target_date (YYYY-MM-DD after ${today}, or null).`,
+    ...(guidance?.planHelp !== undefined
+      ? ['- next_actions: []. This reply offers advice without assigning a path step.']
+      : [
+          (guidance?.step ?? null) === null
+            ? '- next_actions: the next step the answer names, then only what they committed to,'
+            : '- next_actions: the open step first (owner "founder", its title and date), then only what they committed to,',
+          `  each with owner ("founder", "team" or a role), action and target_date (YYYY-MM-DD after ${today}, or null).`,
+        ]),
     '  [] on social turns.',
     pathReportField(guidance),
     "- memory_candidates: at most 3 durable things worth remembering about THIS venture and its founder, the founder's",

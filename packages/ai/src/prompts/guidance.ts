@@ -430,7 +430,7 @@ const WHOLE_LINES: Readonly<Record<TurnChannel, string>> = {
 };
 const PLAN_HELP: Readonly<Record<NonNullable<PromptGuidance['planHelp']>, string>> = {
   change:
-    'They set aside a tactic. Acknowledge that choice and help them use the approach they chose. Preserve who does what: if customers pick up an order, do not turn it into delivery. Keep the business goal and leave the declined tactic out of the plan.',
+    'They set aside a tactic. Acknowledge that choice and help them use the approach they chose. Keep the business goal and leave the declined tactic out of the plan.',
   alternatives:
     'Give two distinct options in one bullet each. Say what each would test. Finish with your recommendation and why it fits the founder’s constraints. Give each option a complete sentence.',
   checklist:
@@ -608,15 +608,6 @@ export function renderGuidance(
     ...(g.kind === 'news' && lead === null && !voice ? [`Its shape: "${READING_EXAMPLE}"`] : []),
     ...(full && g.rejected === true ? [REJECTED_LINE] : []),
     ...(full && g.step !== null ? [NO_STEP_LINE] : []),
-    ...(planHelp === null
-      ? []
-      : [
-          planHelp,
-          'Use the latest message over earlier plans. Venue, timing and delivery are choices unless the founder gave a requirement. If no duration, date, price or quantity was given, leave it unspecified, including in any sample wording. Do not append a formal Next line or an extra question.',
-          voice
-            ? 'Speak naturally in a few short sentences.'
-            : 'Use at most 80 words. Use plain, complete lines without bold headings or nested lists.',
-        ]),
   ];
   for (const h of g.heard ?? [])
     lines.push(`Heard badly on the call: "${line(h.heard, 60)}" is ${line(h.meant, 60)}.`);
@@ -773,6 +764,17 @@ export function renderGuidance(
     );
   }
   lines.push(`</${PATH_TAG}>`);
+  if (planHelp !== null)
+    lines.push(
+      '',
+      '# Advice for this turn',
+      planHelp,
+      'Use the latest message over earlier plans. Preserve who does what. When a founder offers customers pickup, the customer comes to collect the order at the agreed place. Keep any checklist or example about customer collection. Do not send the founder to the customer or require delivery.',
+      'If no duration, date, price or quantity was given, leave it unspecified, including in sample wording. Use the founder’s real details when they matter. Finish when the answer is complete. No formal Next line or closing question.',
+      voice
+        ? 'Speak naturally in a few short sentences.'
+        : 'Use at most 80 words, in plain, complete lines without bold headings or nested lists.',
+    );
   return lines.join('\n');
 }
 

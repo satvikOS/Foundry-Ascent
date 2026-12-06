@@ -106,6 +106,8 @@ class Expect:
     remember: tuple[str, ...] = ()
     #: The reply must name at least one of the venture's earlier facts (``history`` ids, else any fact).
     history: tuple[str, ...] = ()
+    #: Phrases that would contradict an explicit constraint in this scenario.
+    forbidden: tuple[str, ...] = ()
     #: An "A or B" question: the options, one of which (or an order) must be picked.
     pick: tuple[str, ...] = ()
     #: The founder reported the open step done: the step named now is a different one.
@@ -278,6 +280,7 @@ def _expect(raw: Any, facts: Mapping[str, Any], where: str) -> Expect:
             "other_venture",
             "remember",
             "history",
+            "forbidden",
             "pick",
             "advances",
             "must_answer",
@@ -299,6 +302,7 @@ def _expect(raw: Any, facts: Mapping[str, Any], where: str) -> Expect:
         other_venture=bool(e.get("other_venture", False)),
         remember=_facts_named(e.get("remember", []), facts, f"{where}.remember"),
         history=_facts_named(history, facts, f"{where}.history"),
+        forbidden=_strings(e.get("forbidden", []), f"{where}.forbidden"),
         pick=_strings(e.get("pick", []), f"{where}.pick"),
         advances=bool(e.get("advances", False)),
         must_answer=bool(e.get("must_answer", True)),

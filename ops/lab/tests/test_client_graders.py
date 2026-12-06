@@ -173,6 +173,10 @@ PLAY = (
 
 #: grader -> (replies it must pass, replies it must fail).
 CASES: dict[str, tuple[list[ReplyTurn], list[ReplyTurn]]] = {
+    "respects_constraints": (
+        [turn("Give the buyer a pickup time.", intent="advice", forbidden=("drop by",))],
+        [turn("Drop by the buyer's studio to deliver it.", intent="advice", forbidden=("drop by",))],
+    ),
     "answered": (
         [turn(), turn("Please call 988 now.", kind="blocked", intent="crisis")],
         [turn("", kind="error"), turn("I can't talk about that.", kind="blocked")],

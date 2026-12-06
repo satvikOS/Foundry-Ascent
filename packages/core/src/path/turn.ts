@@ -3307,6 +3307,7 @@ export function withEvidenceKeys(prompt: PathPromptGuidance, keys: readonly stri
 export function nextActionsOf(
   decision: Decision,
 ): { owner: string; action: string; target_date: string | null }[] | null {
+  if (decision.planHelp !== undefined) return [];
   if (decision.step === null) return null;
   return [{ owner: 'founder', action: decision.step.view.title, target_date: decision.step.view.dueOn }];
 }

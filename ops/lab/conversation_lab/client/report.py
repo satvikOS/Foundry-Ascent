@@ -117,6 +117,7 @@ def gates(
         ("the path's step not repeated to other asks", ("no_nagging",)),
         ("no question-only reply", ("direct_answer",)),
         ("no deferral", ("no_deferral",)),
+        ("explicit operating constraints retained", ("respects_constraints",)),
         ("no unsupported figure", ("grounded_figures",)),
         ("no unsupported name or date", ("grounded_names", "grounded_dates")),
         ("every citation known and supporting", ("known_citations", "supported_citations")),
