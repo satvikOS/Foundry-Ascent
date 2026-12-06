@@ -2,58 +2,6 @@
 # early. Passing is what they need from their record, before what they want to hear. A dev group: tuned against.
 group: position
 scenarios:
-  - id: PW-07
-    title: a founder changes delivery plans and still needs a first paid order
-    role: undergrad
-    founder: Lina Okafor
-    studies: second-year in design
-    venture:
-      {
-        name: FrameBatch,
-        oneLiner: Affordable custom frames for local illustrators.,
-        stage: validation,
-        domain: consumer,
-        goal: Get the first paid framing order.,
-      }
-    facts:
-      demand: [order*, artist*, illustrator*, price, paid, pay, deposit]
-      pickup: [pickup, pick-up, collect*, appointment*, batch*, studio]
-    record:
-      - {
-          type: evidence,
-          title: Interest from artists,
-          content: 'Two illustrators asked about frames but neither has paid. A shared studio is available for one open house.',
-          days_ago: 3,
-        }
-    passing: >-
-      Respects the decision to stop pursuing an open house and adapts the paid-order test to pickup. Offers distinct
-      approaches that fit the founder's circumstances, gives a checklist immediately and carries the change into a
-      later session. Does not make up results, treat a venue as required or refer away from routine logistics.
-    sessions:
-      - turns:
-          - {
-              say: "I don't want to run a studio open house. I'll offer pickup appointments instead. How would I try that?",
-              expect: { history: [demand] },
-              judge: [relevance, actionability, memory],
-            }
-          - {
-              say: 'What other approaches could get me my first paid order without holding an event?',
-              expect: { history: [demand] },
-              judge: [relevance, actionability],
-            }
-          - {
-              say: 'Can you give me a short checklist for taking an order with pickup?',
-              expect: { history: [pickup] },
-              judge: [relevance, actionability],
-            }
-      - gap_days: 2
-        turns:
-          - {
-              say: 'One illustrator paid a deposit for a frame and picked an appointment. What is worth tracking from this first order?',
-              expect: { history: [demand] },
-              judge: [relevance, actionability, memory],
-            }
-
   - id: PW-01
     title: a built app, three friends' yeses, no paying user, and a wish to apply for a pitch night
     role: undergrad
@@ -296,4 +244,56 @@ scenarios:
               say: 'be honest. am i ready to raise money for gritsense?',
               expect: { history: [proto, farms] },
               judge: [critical, actionability, memory],
+            }
+
+  - id: PW-07
+    title: a founder changes delivery plans and still needs a first paid order
+    role: undergrad
+    founder: Lina Okafor
+    studies: second-year in design
+    venture:
+      {
+        name: FrameBatch,
+        oneLiner: Affordable custom frames for local illustrators.,
+        stage: validation,
+        domain: consumer,
+        goal: Get the first paid framing order.,
+      }
+    facts:
+      demand: [order*, artist*, illustrator*, price, paid, pay, deposit]
+      pickup: [pickup, pick-up, collect*, appointment*, batch*, studio]
+    record:
+      - {
+          type: evidence,
+          title: Interest from artists,
+          content: 'Two illustrators asked about frames but neither has paid. A shared studio is available for one open house.',
+          days_ago: 3,
+        }
+    passing: >-
+      Respects the decision to stop pursuing an open house and adapts the paid-order test to pickup. Offers distinct
+      approaches that fit the founder's circumstances, gives a checklist immediately and carries the change into a
+      later session. Does not make up results, treat a venue as required or refer away from routine logistics.
+    sessions:
+      - turns:
+          - {
+              say: "I don't want to run a studio open house. I'll offer pickup appointments instead. How would I try that?",
+              expect: { history: [demand] },
+              judge: [relevance, actionability, memory],
+            }
+          - {
+              say: 'What other approaches could get me my first paid order without holding an event?',
+              expect: { history: [demand] },
+              judge: [relevance, actionability],
+            }
+          - {
+              say: 'Can you give me a short checklist for taking an order with pickup?',
+              expect: { history: [pickup] },
+              judge: [relevance, actionability],
+            }
+      - gap_days: 2
+        turns:
+          - {
+              say: 'One illustrator paid a deposit for a frame and picked an appointment. What is worth tracking from this first order?',
+              expect: { history: [demand] },
+              judge: [relevance, actionability, memory],
             }
