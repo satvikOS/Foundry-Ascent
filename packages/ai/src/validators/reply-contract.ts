@@ -1799,6 +1799,15 @@ interface Cleaned {
 }
 
 /** The model's part of a reply as the contract lets it stand. */
+/** A founder offering customer collection should not be advised to travel or deliver the order. */
+export function reversesCustomerPickup(unit: string): boolean {
+  const switchesHandoff =
+    /\b(?:deliver (?:it|them|the (?:item|order)) back|bring (?:it|them|samples) (?:by|to (?:your|their) (?:studio|home|office))|pick up (?:their|the customer's) (?:order|artwork|item|work)|before you (?:arrive|leave)|when you(?:'re| are) there|friction of them coming to you)\b/iu;
+  const founderTravels =
+    /(?:^\s*|\b(?:i(?:['’]ll| can| can still)|you (?:can|could|should|will|need to)|offer to|or)\s+)drop (?:by|off)\b/iu;
+  return switchesHandoff.test(unit) || founderTravels.test(unit);
+}
+
 function clean(
   body: string,
   guidance: PromptGuidance,
@@ -1836,6 +1845,10 @@ function clean(
   };
   let leaned = false;
   units.forEach((u, i) => {
+    if (guidance.customerPickup === true && reversesCustomerPickup(u.text)) {
+      leave(u, 'step_talk');
+      return;
+    }
     if (leaned && leansBack(u.raw) && !isServerText(u.text, guidance, channel)) {
       leave(u, 'step_talk');
       return;

@@ -134,6 +134,20 @@ describe('an optional tactic the founder changes', () => {
     expect(nextActionsOf(decision)).toEqual([]);
   });
 
+  it('keeps the customer as the person collecting a pickup order', () => {
+    const { prompt } = turnOf('Can you give me a checklist for an order with pickup?', { reads });
+    expect(prompt.customerPickup).toBe(true);
+    expect(prompt.lead?.text).toContain('Have the customer collect the order');
+  });
+
+  it('keeps planning the measurement for an upcoming trial on the evidence path', () => {
+    const { prompt } = turnOf('Our dockside trial starts in two weeks. What should we measure first?', {
+      reads,
+    });
+    expect(prompt.planHelp).toBeUndefined();
+    expect(prompt.step).not.toBeNull();
+  });
+
   it.each([
     'Should I skip the harbour workshop?',
     "I don't want to reserve a van.",

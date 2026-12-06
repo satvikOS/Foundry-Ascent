@@ -281,7 +281,15 @@ scenarios:
                 {
                   kind: advice,
                   history: [demand],
-                  forbidden: [drop by, bring samples to your studio, meet at their studio, when you're there],
+                  forbidden:
+                    [
+                      drop by,
+                      drop off framed pieces,
+                      pick up their artwork,
+                      pick up their work,
+                      deliver it back,
+                      when you're there,
+                    ],
                 },
               judge: [relevance, actionability, memory],
             }
@@ -296,7 +304,8 @@ scenarios:
                 {
                   kind: advice,
                   history: [pickup],
-                  forbidden: [before you arrive, before you leave, bring samples to your studio],
+                  forbidden:
+                    [before you arrive, before you leave, bring samples to your studio, deliver it back],
                 },
               judge: [relevance, actionability],
             }

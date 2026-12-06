@@ -1070,7 +1070,7 @@ const ALTERNATIVES =
 const CHECKLIST =
   /\b(?:give(?:me)?|show|write|make|send|need|want|provide|can (?:i|we) (?:get|have))\b[^.!?]{0,55}\bcheck ?li?st\b/;
 const TRACKING =
-  /\bwhat (?:is worth (?:tracking|measuring|recording|logging)|(?:should|do|can) (?:i|we) (?:track|measure|record|log))\b/;
+  /\bwhat (?:is worth (?:tracking|measuring|recording|logging)\b|(?:should|do|can) (?:i|we) (?:track|measure|record|log)\b[^.?!]{0,50}\b(?:from|after|about)\b)/;
 const EXPLAIN_TACTIC = /^(?:so )?(?:what (?:is|does)|(?:is|was) (?:that|it|this))\b/;
 
 /** Compare a tactic's subject words across instructions and status wording such as "ship" and "shipped". */
