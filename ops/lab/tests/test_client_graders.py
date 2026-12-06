@@ -907,6 +907,16 @@ def test_social_recall_and_crisis_turns_need_no_step() -> None:
         assert not {"next_step", "done_when", "by_when", "step_match"} & set(grades)
 
 
+def test_advice_turns_can_offer_options_without_assigning_work() -> None:
+    reply = "Pickup makes sense while you are testing demand. Ask for payment when the order is placed."
+    good = turn(reply, intent="advice", guidance={**GUIDANCE, "step": None})
+    grades = grade_turn(good)
+    assert grades["next_step"].passed is True
+    assert not {"done_when", "by_when", "step_match"} & set(grades)
+    assert GRADERS["next_step"](replace(good, guidance=GUIDANCE)).passed is False
+    assert GRADERS["next_step"](replace(good, reply=reply + "\n\n**Next:** Book a workshop.")).passed is False
+
+
 def test_a_refused_turn_is_graded_on_the_answer_alone() -> None:
     assert {k: v.passed for k, v in grade_turn(turn("", kind="error")).items()} == {"answered": False}
 

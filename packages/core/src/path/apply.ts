@@ -234,6 +234,23 @@ export async function keepDecided(
   const { playbook, ventureId, sessionId, decision } = args;
   const { completes, applied, pivot } = decision;
   const step = decision.keeps;
+  if (decision.declined !== undefined) {
+    const { step: declined, quote } = decision.declined;
+    const changed = await pathRepo.updateStep(tx, {
+      id: declined.id,
+      expectedVersion: declined.version,
+      change: { status: 'skipped', reason: quote.slice(0, 300), sourceSessionId: sessionId },
+    });
+    if (changed !== null)
+      await audit(scope, {
+        action: 'path.step_skipped',
+        outcome: 'succeeded',
+        ventureId,
+        objectType: 'path_step',
+        objectId: declined.id,
+        metadata: { playId: declined.playId, how: 'founder_words' },
+      });
+  }
   if (pivot !== null) {
     const reopen = (criterionId: string, evidence: string | null): Promise<void> =>
       pathRepo.setCriterion(tx, {
@@ -386,6 +403,7 @@ export function changesPath(decision: Decision): boolean {
     decision.applied !== null ||
     decision.pivot !== null ||
     decision.idea !== null ||
+    decision.declined !== undefined ||
     decision.keeps !== null
   );
 }

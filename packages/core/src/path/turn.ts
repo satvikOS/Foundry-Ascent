@@ -414,6 +414,7 @@ function decided(input: PathTurnInput, source: DecideInput): Decision {
   const u = readingFor(source);
   if (u === null) return decide(source);
   const rule = decide({ ...source, understanding: null });
+  if (rule.planHelp !== undefined) return rule;
   const fired = firedRule(input, rule);
   // What reads as a push and is a question of its own is the reading's.
   const asksOwn = fired === 'pushes' && !['pushback', 'privacy', 'feelings'].includes(u.kind);
@@ -631,6 +632,7 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
         u.missing === null;
   return {
     matched,
+    ...(decision.planHelp === undefined ? {} : { planHelp: decision.planHelp }),
     ...(stepRole === undefined ? {} : { stepRole }),
     kind,
     brief: briefOf(briefSource(input, decision)),
@@ -714,7 +716,10 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
     ...(talks && askBack !== null ? { askBack } : {}),
     ...(talks
       ? read === null
-        ? { prior: priorOf(input, decision, lead), ...factsOf(input, decision) }
+        ? {
+            prior: decision.planHelp === undefined ? priorOf(input, decision, lead) : null,
+            ...factsOf(input, decision),
+          }
         : { prior: null }
       : {}),
     ...(talks ? { said: saidText(input, decision) } : {}),
@@ -1110,7 +1115,8 @@ function leadOf(
   personal: PersonalAnswer | null,
 ): Lead | null {
   const { kind, choice } = decision;
-  if (kind === 'social' || kind === 'rehearsal' || kind === 'crisis') return null;
+  if (decision.planHelp !== undefined || kind === 'social' || kind === 'rehearsal' || kind === 'crisis')
+    return null;
   const denied = deniedLead(input, decision);
   if (denied !== null) return denied;
   const worth = figureAsked(input);

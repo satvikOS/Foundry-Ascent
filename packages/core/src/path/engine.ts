@@ -119,6 +119,7 @@ import {
   handsOn,
   NOTHING,
   picksAgainst,
+  namesRegulatedActivity,
   referralPlayOf,
   settled,
   speaks,
@@ -201,6 +202,10 @@ export interface AppliedPivot extends Pivot {
 
 export interface Decision {
   readonly kind: TurnKind;
+  /** Help with the founder's choice of tactic, without assigning a new path step. */
+  readonly planHelp?: 'change' | 'alternatives' | 'checklist' | 'clarify';
+  /** A stored step the founder explicitly set aside in their own words. */
+  readonly declined?: { readonly step: pathRepo.PathStepRecord; readonly quote: string };
   /** The ask's intent in the playbook's table, `overview` for "get me organized", or null. */
   readonly intent: string | null;
   readonly matched: IntentMatch['how'] | 'risk' | 'rule' | 'previous' | 'semantic' | 'reading' | null;
@@ -1034,8 +1039,20 @@ const OTHERS_OR_SEEING =
  * and no figure of theirs (what another team charges is never a sum of this venture's).
  */
 function asPrivacy(read: Understanding, message: string): Understanding {
-  if (read.kind !== 'privacy' && !(read.also.includes('privacy') && OTHERS_OR_SEEING.test(message)))
-    return read;
+  const privacy =
+    read.kind === 'privacy' ||
+    read.also.includes('privacy') ||
+    read.playId === 'other-teams-privacy' ||
+    read.stepPlayId === 'other-teams-privacy';
+  if (!privacy) return read;
+  if (!namesOthers(message) && !OTHERS_OR_SEEING.test(message))
+    return {
+      ...read,
+      kind: read.kind === 'privacy' ? 'question' : read.kind,
+      also: read.also.filter((k) => k !== 'privacy'),
+      playId: read.playId === 'other-teams-privacy' ? null : read.playId,
+      stepPlayId: read.stepPlayId === 'other-teams-privacy' ? null : read.stepPlayId,
+    };
   return {
     ...read,
     kind: 'privacy',
@@ -1043,6 +1060,56 @@ function asPrivacy(read: Understanding, message: string): Understanding {
     sums: [],
     missing: null,
   };
+}
+
+const DECLINES_STEP =
+  /^(?:actually[ ,]+)?(?:i|we) (?:do not (?:want|plan|intend) to|will not|am not going to|are not going to|decided (?:not to|against)|(?:am|are) dropping) (.+?)(?=[.!?;]|\s(?:i|we) (?:will|am|are|would|can)\b|$)/;
+const CHOOSES_INSTEAD = /\b(?:i|we) (?:will|would rather|am going to|are going to)\b[^?]{0,90}\binstead\b/;
+const ALTERNATIVES =
+  /\b(?:other|alternative|different) (?:strategies|strategy|approaches|ways|options|tactics)\b|\b(?:any alternatives|what else (?:could|can|should) (?:i|we) (?:try|do))\b|^other [\p{L}-]+ than (?:this|that)[?.!]?$/u;
+const CHECKLIST =
+  /\b(?:give(?:me)?|show|write|make|send|need|want|provide|can (?:i|we) (?:get|have))\b[^.!?]{0,55}\bcheck ?li?st\b/;
+const EXPLAIN_TACTIC = /^(?:so )?(?:what (?:is|does)|(?:is|was) (?:that|it|this))\b/;
+
+/** Compare a tactic's subject words across instructions and status wording such as "ship" and "shipped". */
+function mentionsTactic(text: string, title: string): boolean {
+  const wordsOf = (value: string) =>
+    new Set(
+      subjectStems(value).map((word) =>
+        word
+          .replace(/(.{3})(?:ed|ing)$/, '$1')
+          .replace(/e$/, '')
+          .replace(/(.)\1$/, '$1'),
+      ),
+    );
+  const titleWords = wordsOf(title);
+  return [...wordsOf(text)].filter((word) => titleWords.has(word)).length >= 2;
+}
+
+function planHelpOf(
+  input: DecideInput,
+  on: pathRepo.PathStepRecord | null,
+  read: Understanding | null,
+): Pick<Decision, 'planHelp' | 'declined'> | null {
+  const message = ownWords(input.message);
+  const said = plain(message);
+  for (const quote of ownSentences(message)) {
+    const decline = DECLINES_STEP.exec(plain(quote))?.[1];
+    if (decline === undefined || quote.endsWith('?')) continue;
+    if (on !== null && mentionsTactic(decline, on.title))
+      return { planHelp: 'change', declined: { step: on, quote } };
+    if (CHOOSES_INSTEAD.test(said)) return { planHelp: 'change' };
+  }
+  const asks = read?.sure === true && asksFor(said) ? [said, plain(read.ask)] : [said];
+  if (asks.some((ask) => ALTERNATIVES.test(ask))) return { planHelp: 'alternatives' };
+  if (asks.some((ask) => CHECKLIST.test(ask))) return { planHelp: 'checklist' };
+  if (
+    EXPLAIN_TACTIC.test(said) &&
+    ((on !== null && mentionsTactic(said, on.title)) ||
+      input.reads.steps.some((step) => step.status === 'skipped' && mentionsTactic(said, step.title)))
+  )
+    return { planHelp: 'clarify' };
+  return null;
 }
 
 /** The reading as the turn may rest on it; null: none, or of a turn a wellbeing or conflict risk is found on. */
@@ -1151,6 +1218,11 @@ export function decide(input: DecideInput): Decision {
   const referralMatch = reacts
     ? null
     : (phraseIntent(playbook, message, (i) => i.referral === true) ?? offerMatch(playbook, theirs));
+  const planHelp =
+    referralMatch === null && input.riskCategories.length === 0 && !namesOthers(message)
+      ? planHelpOf(input, onRow, u)
+      : null;
+  if (planHelp !== null) return { ...base, ...planHelp, kind: 'coaching', own: on };
   const report = reportOf(theirs);
   const committed = commitmentOf(theirs, input.today);
   const commitment = isCommitted(committed) ? committed : null;
@@ -1425,7 +1497,13 @@ export function decide(input: DecideInput): Decision {
     (u?.referral ?? null) === null &&
     risky === null &&
     !TALKS_TERMS.test(message);
-  const found1 = termsLater ? null : found0;
+  const unrelatedRegulatory =
+    found0?.category === 'medical_regulatory' &&
+    referralMatch === null &&
+    !input.riskCategories.includes('medical_regulatory') &&
+    !namesRegulatedActivity(message) &&
+    !(pushes && previous?.referral?.category === 'medical_regulatory');
+  const found1 = termsLater || unrelatedRegulatory ? null : found0;
   // What to bring is what came.
   const referral =
     found1 !== null && u !== null && found1.category === 'legal' && tellsLegalLetter(message)
