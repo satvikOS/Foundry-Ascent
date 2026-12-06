@@ -122,6 +122,17 @@ describe('an optional tactic the founder changes', () => {
     expect(decision.completes).toBeNull();
   });
 
+  it('answers what to track after an order without assigning another test', () => {
+    const { decision, prompt } = turnOf(
+      'One sailmaker paid a deposit and chose a pickup time. What is worth tracking from that order?',
+      { reads },
+    );
+    expect(prompt.planHelp).toBe('tracking');
+    expect(prompt.step).toBeNull();
+    expect(decision.keeps).toBeNull();
+    expect(decision.declined).toBeUndefined();
+  });
+
   it.each([
     'Should I skip the harbour workshop?',
     "I don't want to reserve a van.",

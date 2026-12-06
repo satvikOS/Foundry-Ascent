@@ -414,6 +414,7 @@ function decided(input: PathTurnInput, source: DecideInput): Decision {
   const u = readingFor(source);
   if (u === null) return decide(source);
   const rule = decide({ ...source, understanding: null });
+  if (rule.planHelp === 'tracking') return decide(source);
   if (rule.planHelp !== undefined) return rule;
   const fired = firedRule(input, rule);
   // What reads as a push and is a question of its own is the reading's.
@@ -1475,15 +1476,16 @@ function worthLead(input: PathTurnInput, decision: Decision): Lead | null {
     minutes === 0
       ? ''
       : had !== null && minutes > had.minutes
-        ? `All of it is about ${hoursSaid(minutes)}, so in your ${had.said} do the first part${first === undefined ? '' : `: ${lowerFirst(bare(first.do))}`}.`
+        ? `The full step takes longer than your ${had.said}. Use that time for the first part${first === undefined ? '' : `: ${lowerFirst(bare(first.do))}`}.`
         : `It is about ${hoursSaid(minutes)}${had === null ? '' : `, so it fits your ${had.said}`}.`;
   const r = readingIn(input, decision);
   const why = play === null ? '' : play.why;
   const skip = r.best === '' ? '' : `Skip it only if it tells you nothing about this: ${r.best}.`;
-  const text = joined('Yes, if it settles something.', takes, why, skip);
+  const fits = had === null || minutes <= had.minutes;
+  const text = joined(fits ? 'Yes, if it settles something.' : '', takes, why, skip);
   return {
     text,
-    voice: joined('Yes.', takes, r.have === '' ? (why.split(/(?<=[.!?])\s+/u)[0] ?? '') : r.have),
+    voice: joined(fits ? 'Yes.' : '', takes, r.have === '' ? (why.split(/(?<=[.!?])\s+/u)[0] ?? '') : r.have),
   };
 }
 

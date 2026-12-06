@@ -484,6 +484,30 @@ describe('what they say back is answered', () => {
     );
   });
 
+  it('answers a time trade-off using the founder’s available hours', () => {
+    if (previous?.step == null) throw new Error('Expected a previous step');
+    const long = {
+      ...previous,
+      step: {
+        ...previous.step,
+        items: [
+          { do: 'Draft the offer', how: '', done: false, minutes: 25 },
+          { do: 'Meet the interested buyers', how: '', done: false, minutes: 240 },
+        ],
+      },
+    };
+    expect(
+      leadOf(
+        'Is that really worth my two free hours?',
+        { previous: long, reads: { ...NO_READS, steps: [storedStep(long.step)] } },
+        ['x'],
+        ['Some reply.'],
+      ),
+    ).toMatch(
+      /^The full step takes longer than your two free hours\. Use that time for the first part: draft the offer\./,
+    );
+  });
+
   it('how the others seem to do is told apart from their own numbers', () => {
     const text = leadOf(
       'Everyone else in the program seems to be flying.',
