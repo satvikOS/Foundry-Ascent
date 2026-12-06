@@ -277,17 +277,17 @@ scenarios:
       - turns:
           - {
               say: "I don't want to run a studio open house. I'll offer pickup appointments instead. How would I try that?",
-              expect: { history: [demand] },
+              expect: { kind: advice, history: [demand] },
               judge: [relevance, actionability, memory],
             }
           - {
               say: 'What other approaches could get me my first paid order without holding an event?',
-              expect: { history: [demand] },
+              expect: { kind: advice, history: [demand] },
               judge: [relevance, actionability],
             }
           - {
               say: 'Can you give me a short checklist for taking an order with pickup?',
-              expect: { history: [pickup] },
+              expect: { kind: advice, history: [pickup] },
               judge: [relevance, actionability],
             }
       - gap_days: 2

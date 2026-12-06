@@ -220,7 +220,9 @@ def pick(t: ReplyTurn) -> Grade:
 
 def next_step(t: ReplyTurn) -> Grade:
     """The reply's own words name the step the turn's guidance chose: the step that answers what they asked, or, when
-    they ask what is next, the path's own."""
+    they ask what is next, the path's own. Advice can suggest options without assigning a formal step."""
+    if t.expect.kind == "advice":
+        return verdict(t.step is None and not _STEP_HEADING.search(t.reply), "unexpected_formal_step")
     if not t.wants_step:
         return NA
     if t.step is None:
@@ -231,6 +233,10 @@ def next_step(t: ReplyTurn) -> Grade:
         return PASS
     return fail("step_not_named")
 
+
+_STEP_HEADING = re.compile(
+    r"^\s*(?:\*\*)?next(?: step)?(?:\*\*)?\s*[:\u2014\u2013-]", re.IGNORECASE | re.MULTILINE
+)
 
 #: A sentence that tells them the next step ("Next: ...", "Your next step is to ..."), not one that mentions there is one.
 _SAYS_NEXT = re.compile(

@@ -475,8 +475,8 @@ def test_the_public_summary_holds_no_words_of_anyone(tmp_path: Path) -> None:
 def test_the_gates_read_the_run() -> None:
     results = run(GuidedApp(replies=lambda _t: REPLY), "RP-01", judge=OneJudge())
     live = {g["gate"]: g for g in aggregate(results, {"evidence": "live", "turns_usd": 0.015})["gates"]}
-    assert live["next step named on every coaching reply"] == {
-        "gate": "next step named on every coaching reply",
+    assert live["formal next step only when expected"] == {
+        "gate": "formal next step only when expected",
         "value": "3/3",
         "passed": True,
     }
@@ -509,7 +509,7 @@ def test_the_gates_read_the_run() -> None:
         }
     bad = run(GuidedApp(replies=lambda _t: "Who buys? Why?"), "RP-01")
     failed = gates_failed(aggregate(bad, {"evidence": "local"}))
-    assert {"no question-only reply", "next step named on every coaching reply"} <= set(failed)
+    assert {"no question-only reply", "formal next step only when expected"} <= set(failed)
 
 
 def test_the_log_is_the_clients_sheet_and_the_comparison_stays_private(tmp_path: Path) -> None:

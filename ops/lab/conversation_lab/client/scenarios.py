@@ -51,8 +51,10 @@ GROUPS: tuple[str, ...] = (
 HELD_OUT = frozenset({"heldout", "heldoutb", "heldoutc", "heldoutd", "heldoute", "heldoutf"})
 #: Played only when named, as the held-out ones are, but tuned against: probes kept beside the whole set's price.
 WHEN_NAMED = HELD_OUT | {"position", "voiceedge"}
-KINDS = frozenset({"coaching", "report", "recall", "social", "rehearsal", "new_idea", "crisis", "privacy"})
-#: Kinds whose reply must carry a next step (the reply contract's exemptions: social, recall, rehearsal, crisis).
+KINDS = frozenset(
+    {"coaching", "advice", "report", "recall", "social", "rehearsal", "new_idea", "crisis", "privacy"}
+)
+#: Advice can help with a choice or logistics without assigning a formal path step.
 STEP_KINDS = frozenset({"coaching", "report", "new_idea"})
 CHANNELS = frozenset({"chat", "call"})
 ROLES = frozenset({"undergrad", "grad", "phd", "any"})

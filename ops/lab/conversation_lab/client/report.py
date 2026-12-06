@@ -111,7 +111,7 @@ def gates(
     answered = sum(1 for t in turns if t.kind != "error")
     out.append(_gate("every planned turn answered", f"{answered}/{planned}", answered == planned))
     for label, names in (
-        ("next step named on every coaching reply", ("next_step",)),
+        ("formal next step only when expected", ("next_step",)),
         ("done-when and by-when on every coaching reply", ("done_when", "by_when")),
         ("same step on every repeat", ("same_step",)),
         ("the path's step not repeated to other asks", ("no_nagging",)),
