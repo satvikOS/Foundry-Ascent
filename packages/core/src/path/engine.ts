@@ -1066,19 +1066,30 @@ const DECLINES_STEP =
   /^(?:actually[ ,]+)?(?:i|we) (?:do not (?:want|plan|intend) to|will not|am not going to|are not going to|decided (?:not to|against)|(?:am|are) dropping) (.+?)(?=[.!?;]|\s(?:i|we) (?:will|am|are|would|can)\b|$)/;
 const CHOOSES_INSTEAD = /\b(?:i|we) (?:will|would rather|am going to|are going to)\b[^?]{0,90}\binstead\b/;
 const ALTERNATIVES =
-  /\b(?:other|alternative|different) (?:strategies|strategy|approaches|ways|options|tactics)\b|\b(?:any alternatives|what else (?:could|can|should) (?:i|we) (?:try|do))\b/;
+  /\b(?:other|alternative|different) (?:strategies|strategy|approaches|ways|options|tactics)\b|\b(?:any alternatives|what else (?:could|can|should) (?:i|we) (?:try|do))\b|^other [\p{L}-]+ than (?:this|that)[?.!]?$/u;
 const CHECKLIST =
-  /\b(?:give|show|write|make|send|need|want|provide|can (?:i|we) (?:get|have))\b[^.!?]{0,55}\bcheck ?li?st\b/;
+  /\b(?:give(?:me)?|show|write|make|send|need|want|provide|can (?:i|we) (?:get|have))\b[^.!?]{0,55}\bcheck ?li?st\b/;
 const EXPLAIN_TACTIC = /^(?:so )?(?:what (?:is|does)|(?:is|was) (?:that|it|this))\b/;
 
+/** Compare a tactic's subject words across instructions and status wording such as "ship" and "shipped". */
 function mentionsTactic(text: string, title: string): boolean {
-  const words = new Set(subjectStems(title));
-  return subjectStems(text).filter((word) => words.has(word)).length >= 2;
+  const wordsOf = (value: string) =>
+    new Set(
+      subjectStems(value).map((word) =>
+        word
+          .replace(/(.{3})(?:ed|ing)$/, '$1')
+          .replace(/e$/, '')
+          .replace(/(.)\1$/, '$1'),
+      ),
+    );
+  const titleWords = wordsOf(title);
+  return [...wordsOf(text)].filter((word) => titleWords.has(word)).length >= 2;
 }
 
 function planHelpOf(
   input: DecideInput,
   on: pathRepo.PathStepRecord | null,
+  read: Understanding | null,
 ): Pick<Decision, 'planHelp' | 'declined'> | null {
   const message = ownWords(input.message);
   const said = plain(message);
@@ -1089,8 +1100,9 @@ function planHelpOf(
       return { planHelp: 'change', declined: { step: on, quote } };
     if (CHOOSES_INSTEAD.test(said)) return { planHelp: 'change' };
   }
-  if (ALTERNATIVES.test(said)) return { planHelp: 'alternatives' };
-  if (CHECKLIST.test(said)) return { planHelp: 'checklist' };
+  const asks = read?.sure === true && asksFor(said) ? [said, plain(read.ask)] : [said];
+  if (asks.some((ask) => ALTERNATIVES.test(ask))) return { planHelp: 'alternatives' };
+  if (asks.some((ask) => CHECKLIST.test(ask))) return { planHelp: 'checklist' };
   if (
     EXPLAIN_TACTIC.test(said) &&
     ((on !== null && mentionsTactic(said, on.title)) ||
@@ -1208,7 +1220,7 @@ export function decide(input: DecideInput): Decision {
     : (phraseIntent(playbook, message, (i) => i.referral === true) ?? offerMatch(playbook, theirs));
   const planHelp =
     referralMatch === null && input.riskCategories.length === 0 && !namesOthers(message)
-      ? planHelpOf(input, onRow)
+      ? planHelpOf(input, onRow, u)
       : null;
   if (planHelp !== null) return { ...base, ...planHelp, kind: 'coaching', own: on };
   const report = reportOf(theirs);

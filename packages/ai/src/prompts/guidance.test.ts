@@ -170,6 +170,23 @@ describe('the <path> block', () => {
       expect(asksForJudgement(g)).toBe(false);
   });
 
+  it('uses a founder’s changed plans ahead of stale logistics on text or voice', () => {
+    const g: PromptGuidance = {
+      ...STEP_ONLY,
+      matched: 'none',
+      planHelp: 'change',
+      step: null,
+    };
+    expect(asksForJudgement(g)).toBe(false);
+    for (const channel of ['text', 'voice'] as const) {
+      const prompt = renderGuidance(g, channel, { today: TODAY });
+      expect(prompt).toContain('Acknowledge that choice');
+      expect(prompt).toContain('Use the latest message over earlier plans');
+      expect(prompt).not.toContain('strict examiner');
+      expect(prompt).not.toContain('<step ');
+    }
+  });
+
   it('names the path’s own step only when it is overdue, to say so in half a line', () => {
     const asked: PromptGuidance = {
       ...SERVICE_OR_PRODUCT,

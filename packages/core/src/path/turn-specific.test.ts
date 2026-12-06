@@ -88,17 +88,29 @@ describe('an optional tactic the founder changes', () => {
     expect(prompt.step).toBeNull();
     expect(prompt.planHelp).toBe('change');
     expect(prompt.fit).toBeUndefined();
+    expect(prompt.prior).toBeNull();
   });
 
   it.each([
     ['Other strategies than this', 'alternatives'],
+    ['Other recomendatons than this', 'alternatives'],
     ['Can you give me a structured checklist?', 'checklist'],
+    ['Can you giveme a short checklst?', 'checklist'],
     ['What is the harbour workshop for?', 'clarify'],
   ] as const)('answers %s without parking or reissuing the tactic', (ask, help) => {
     const { decision, prompt } = turnOf(ask, { reads }, [], ['Reserve the harbour workshop.']);
     expect(decision.declined).toBeUndefined();
     expect(decision.step).toBeNull();
     expect(prompt.planHelp).toBe(help);
+  });
+
+  it('matches a declined action to the same tactic phrased as a status check', () => {
+    const shipping = { ...slot, title: 'Tell me whether the parcel has shipped this week' };
+    const { decision, prompt } = turnOf('i dont want to ship the parcel i will arrange pickup', {
+      reads: { ...reads, steps: [shipping] },
+    });
+    expect(prompt.planHelp).toBe('change');
+    expect(decision.declined?.step.id).toBe(shipping.id);
   });
 
   it('helps with a volunteered switch without closing an unrelated saved step', () => {

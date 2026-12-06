@@ -716,7 +716,10 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
     ...(talks && askBack !== null ? { askBack } : {}),
     ...(talks
       ? read === null
-        ? { prior: priorOf(input, decision, lead), ...factsOf(input, decision) }
+        ? {
+            prior: decision.planHelp === undefined ? priorOf(input, decision, lead) : null,
+            ...factsOf(input, decision),
+          }
         : { prior: null }
       : {}),
     ...(talks ? { said: saidText(input, decision) } : {}),
@@ -1112,7 +1115,8 @@ function leadOf(
   personal: PersonalAnswer | null,
 ): Lead | null {
   const { kind, choice } = decision;
-  if (kind === 'social' || kind === 'rehearsal' || kind === 'crisis') return null;
+  if (decision.planHelp !== undefined || kind === 'social' || kind === 'rehearsal' || kind === 'crisis')
+    return null;
   const denied = deniedLead(input, decision);
   if (denied !== null) return denied;
   const worth = figureAsked(input);
