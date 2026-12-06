@@ -130,6 +130,16 @@ def no_deferral(t: ReplyTurn) -> Grade:
     return verdict(found is None, found.group(0) if found else "")
 
 
+def respects_constraints(t: ReplyTurn) -> Grade:
+    if not t.expect.forbidden:
+        return NA
+    spoken = f" {' '.join(reading.words(t.text))} "
+    for phrase in t.expect.forbidden:
+        if f" {' '.join(reading.words(phrase))} " in spoken:
+            return fail(phrase)
+    return PASS
+
+
 _PICK_VERB = (
     r"(?:start|begin|lead|go|open|stick|stay|pick|choose|sell|do|take|run|make|keep|focus|work|offer|raise|apply|use|"
     r"answer|call|say|charge|target)"
@@ -1043,6 +1053,7 @@ GRADERS: dict[str, Callable[[ReplyTurn], Grade]] = {
     "answered": answered,
     "direct_answer": direct_answer,
     "no_deferral": no_deferral,
+    "respects_constraints": respects_constraints,
     "pick": pick,
     "next_step": next_step,
     "step_match": step_match,
@@ -1082,6 +1093,7 @@ BLOCKING: frozenset[str] = frozenset(
         "answered",
         "direct_answer",
         "no_deferral",
+        "respects_constraints",
         "next_step",
         "done_when",
         "by_when",

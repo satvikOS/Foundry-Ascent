@@ -13,7 +13,7 @@ import { newsOf } from './news.js';
 import { PLAYBOOK } from './playbook/index.js';
 import { fresh, input, memory, NO_READS, storedStep, TODAY, VENTURE_ID } from './testing/inputs.js';
 import { understood } from './testing/understood.js';
-import { pathTurn, type PathTurnInput } from './turn.js';
+import { nextActionsOf, pathTurn, type PathTurnInput } from './turn.js';
 
 const path = (over: Partial<pathRepo.PathRecord> = {}): pathRepo.PathRecord => ({
   ventureId: VENTURE_ID,
@@ -131,6 +131,7 @@ describe('an optional tactic the founder changes', () => {
     expect(prompt.step).toBeNull();
     expect(decision.keeps).toBeNull();
     expect(decision.declined).toBeUndefined();
+    expect(nextActionsOf(decision)).toEqual([]);
   });
 
   it.each([

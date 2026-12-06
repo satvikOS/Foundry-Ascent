@@ -182,8 +182,9 @@ describe('the <path> block', () => {
       const prompt = renderGuidance(g, channel, { today: TODAY });
       expect(prompt).toContain('Acknowledge that choice');
       expect(prompt).toContain('Use the latest message over earlier plans');
-      expect(prompt).toContain('if customers pick up an order, do not turn it into delivery');
-      expect(prompt).toContain('including in any sample wording');
+      expect(prompt).toContain('</path>\n\n# Advice for this turn');
+      expect(prompt).toContain('the customer comes to collect the order at the agreed place');
+      expect(prompt).toContain('including in sample wording');
       expect(prompt).not.toContain('strict examiner');
       expect(prompt).not.toContain('<step ');
     }
