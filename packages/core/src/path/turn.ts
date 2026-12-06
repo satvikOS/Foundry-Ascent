@@ -414,6 +414,7 @@ function decided(input: PathTurnInput, source: DecideInput): Decision {
   const u = readingFor(source);
   if (u === null) return decide(source);
   const rule = decide({ ...source, understanding: null });
+  if (rule.planHelp !== undefined) return rule;
   const fired = firedRule(input, rule);
   // What reads as a push and is a question of its own is the reading's.
   const asksOwn = fired === 'pushes' && !['pushback', 'privacy', 'feelings'].includes(u.kind);
@@ -631,6 +632,7 @@ function promptOf(input: PathTurnInput, decision: Decision): PathPromptGuidance 
         u.missing === null;
   return {
     matched,
+    ...(decision.planHelp === undefined ? {} : { planHelp: decision.planHelp }),
     ...(stepRole === undefined ? {} : { stepRole }),
     kind,
     brief: briefOf(briefSource(input, decision)),

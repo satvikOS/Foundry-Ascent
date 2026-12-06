@@ -1007,4 +1007,35 @@ describe('how a conversation opens', () => {
     expect(told).toHaveLength(2);
     expect(told[1]).not.toContain('ask once how it went');
   });
+
+  it('remembers a declined tactic across conversations without recording it as evidence', async () => {
+    const venture = h.ventures.quietquad;
+    const { core } = scripted({ reply: 'Try the lower-effort approach and measure what happens.' });
+    await wipe(venture.id);
+    await say(core, maya, await newSession(maya, venture, core), 'What next?');
+    const before = await reads(maya, venture.id);
+    const step = before.steps.find((entry) => entry.status === 'now');
+    if (step === undefined) throw new Error('no current step');
+    await h.t.db.withContext(maya, (tx) =>
+      pathRepo.updateStep(tx, {
+        id: step.id,
+        expectedVersion: step.version,
+        change: { title: 'Reserve the prototype workshop for four Saturdays' },
+      }),
+    );
+    const session = await newSession(maya, venture, core);
+    const run = await say(
+      core,
+      maya,
+      session,
+      "I don't want to reserve the workshop. I will run the trial online instead.",
+    );
+    expect(run.turn.guidance?.step ?? null).toBeNull();
+    const after = await reads(maya, venture.id);
+    expect(after.steps.find((entry) => entry.id === step.id)).toMatchObject({ status: 'skipped' });
+    expect(after.criteria).toEqual(before.criteria);
+    expect(await audits('path.step_skipped', venture.id)).toBeGreaterThan(0);
+    const next = await say(core, maya, await newSession(maya, venture, core), 'What should I do next?');
+    expect(next.turn.guidance?.step?.id).not.toBe(step.id);
+  });
 });

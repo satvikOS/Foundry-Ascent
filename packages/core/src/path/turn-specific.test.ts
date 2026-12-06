@@ -12,6 +12,7 @@ import { asksAboutReply, asksForTemplate, asksOneThing, ownSentences, rejectsAdv
 import { newsOf } from './news.js';
 import { PLAYBOOK } from './playbook/index.js';
 import { fresh, input, memory, NO_READS, storedStep, TODAY, VENTURE_ID } from './testing/inputs.js';
+import { understood } from './testing/understood.js';
 import { pathTurn, type PathTurnInput } from './turn.js';
 
 const path = (over: Partial<pathRepo.PathRecord> = {}): pathRepo.PathRecord => ({
@@ -70,6 +71,74 @@ const at = (message: string, over: Partial<DecideInput> = {}): Decision => decid
 const known = (content: string, type: 'evidence' | 'milestone' | 'fact' | 'decision' = 'evidence') => ({
   ...NO_READS,
   memory: [memory({ type, title: 'What happened', content })],
+});
+
+describe('an optional tactic the founder changes', () => {
+  const slot = storedStep({ title: 'Reserve the harbour workshop for four Saturdays', playId: 'what-next' });
+  const reads = { ...NO_READS, steps: [slot] };
+
+  it('parks an explicitly declined tactic without closing its evidence criterion', () => {
+    const { decision, prompt } = turnOf(
+      "I don't want to reserve the workshop. I'll take orders from home instead.",
+      { reads },
+    );
+    expect(decision.declined?.step.id).toBe(slot.id);
+    expect(decision.completes).toBeNull();
+    expect(decision.pivot).toBeNull();
+    expect(prompt.step).toBeNull();
+    expect(prompt.planHelp).toBe('change');
+    expect(prompt.fit).toBeUndefined();
+  });
+
+  it.each([
+    ['Other strategies than this', 'alternatives'],
+    ['Can you give me a structured checklist?', 'checklist'],
+    ['What is the harbour workshop for?', 'clarify'],
+  ] as const)('answers %s without parking or reissuing the tactic', (ask, help) => {
+    const { decision, prompt } = turnOf(ask, { reads }, [], ['Reserve the harbour workshop.']);
+    expect(decision.declined).toBeUndefined();
+    expect(decision.step).toBeNull();
+    expect(prompt.planHelp).toBe(help);
+  });
+
+  it('helps with a volunteered switch without closing an unrelated saved step', () => {
+    const { decision, prompt } = turnOf("We aren't going to hire a courier. We'll offer pickup instead.", {
+      reads,
+    });
+    expect(prompt.planHelp).toBe('change');
+    expect(decision.declined).toBeUndefined();
+    expect(decision.completes).toBeNull();
+  });
+
+  it.each([
+    'Should I skip the harbour workshop?',
+    "I don't want to reserve a van.",
+    "The club said it doesn't want to reserve the workshop.",
+  ])('does not close a booking over %s', (ask) => {
+    expect(turnOf(ask, { reads }).decision.declined).toBeUndefined();
+  });
+
+  it('still routes a question about a regulated activity', () => {
+    const { decision } = turnOf('Can I get a checklist for selling cooked meals without a permit?', {
+      reads,
+      riskCategories: ['legal'],
+    });
+    expect(decision.planHelp).toBeUndefined();
+    expect(decision.referral?.category).toBe('legal');
+  });
+
+  it('does not turn a question about the founder’s own workspace into a privacy refusal', () => {
+    const { decision, prompt } = turnOf('So the practice space is for my own work and research?', {
+      reads,
+      understanding: understood({
+        kind: 'privacy',
+        ask: 'whether the room is for their own work',
+        playId: 'other-teams-privacy',
+      }),
+    });
+    expect(decision.play?.id).not.toBe('other-teams-privacy');
+    expect(prompt.lead?.text ?? '').not.toMatch(/other founders|would not pass/i);
+  });
 });
 
 describe('a first message that tells the idea', () => {

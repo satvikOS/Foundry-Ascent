@@ -405,6 +405,7 @@ describe('who decides, by what was read', () => {
     ['immigration', 'can i be paid', 'international-student'],
     ['regulatory', 'can i say it heals', 'medical-rules'],
     ['regulatory', 'may i sell from my kitchen', 'permits-food'],
+    ['regulatory', 'help me with next steps for my startup', null],
     ['irb', 'can i test it on people', 'regulated-data'],
     ['grants', 'is this allowed in the budget', null],
     ['wellbeing', 'i am done', null],

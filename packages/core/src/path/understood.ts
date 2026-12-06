@@ -514,11 +514,20 @@ const REFERRAL_PLAYS: Readonly<Partial<Record<UnderstoodReferral, string>>> = {
 };
 const FOOD_OR_PERMIT =
   /\b(?:permits?|food|kitchen|cook\w*|bak(?:e|ed|ing|ery)|alcohol|health department|licen[cs]es?|street|stall|cart)\b/;
+const REGULATED_ACTIVITY =
+  /\b(?:fda|medical|clinical|devices?|patients?|diagnos\w*|treat(?:s|ed|ing|ment)?|cures?|heals?|drugs?|therap\w*|biotech|safety standards?|regulat\w*|ingredients?|allergens?|prescri\w*)\b/;
+
+export function namesRegulatedActivity(message: string): boolean {
+  const said = plain(message);
+  return FOOD_OR_PERMIT.test(said) || REGULATED_ACTIVITY.test(said);
+}
 
 /** The play whose qualified person decides what the reading says one must; null: the reading names none. */
 export function referralPlayOf(playbook: Playbook, u: Understanding, message: string): Play | null {
   const { referral } = u;
   if (referral === null) return null;
+  // A reading alone cannot turn a general venture question into a regulatory issue.
+  if (referral === 'regulatory' && !namesRegulatedActivity(message)) return null;
   const choices = [u.ask, ...(u.choice?.options ?? [])].join('. ');
   const byId = (id: string | null | undefined): Play | null =>
     playbook.plays.find((x) => x.id === id && x.referral !== null) ?? null;
