@@ -28,7 +28,7 @@
     "@smithy/signature-v4": "^5.7.5",
     "hono": "^4.13.14",
     "mammoth": "^1.13.0",
-    "unpdf": "^1.9.1",
+    "unpdf": "^2.2.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
