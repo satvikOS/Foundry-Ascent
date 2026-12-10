@@ -61,7 +61,7 @@ function loadMermaid(): Promise<Mermaid> {
       layout: 'dagre',
       theme: 'base',
       themeVariables: { fontFamily: fontFamily || 'sans-serif', fontSize: '14px' },
-      flowchart: { htmlLabels: false, useMaxWidth: false, padding: 12 },
+      flowchart: { useMaxWidth: false, padding: 12 },
       maxTextSize: 8_000,
       maxEdges: 100,
     });
@@ -90,6 +90,7 @@ export function cleanSvg(purify: DOMPurify, svg: string, ids?: string): Rendered
     ...PURIFY,
     RETURN_DOM_FRAGMENT: true,
   });
+  if (fragment === null) return null;
   const root = fragment.firstElementChild;
   if (root?.localName !== 'svg' || fragment.childElementCount !== 1) return null;
   const box = (root.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);

@@ -44,7 +44,7 @@ describe('SphereAvatar (the voice sphere)', () => {
     sphere.setState('speaking');
     frame({ veir: 0, founder: 0 }, 30);
     // Silent "speaking" looks like listening: no level scale, the slow drift only.
-    expect(body?.style.transform).toBe('scale(1.0000)');
+    expect(body?.style.transform).toMatch(/^scale\(1(?:\.0+)?\)$/);
     expect(sphere.audible()).toBe(false);
     const drift = clouds[0]?.style.transform;
     frame({ veir: 0.1, founder: 0 }, 30);
@@ -54,7 +54,7 @@ describe('SphereAvatar (the voice sphere)', () => {
     // The audio stops: within the release (~300 ms) it settles back to the listening look.
     frame({ veir: 0, founder: 0 }, 40);
     expect(sphere.audible()).toBe(false);
-    expect(body?.style.transform).toBe('scale(1.0000)');
+    expect(body?.style.transform).toMatch(/^scale\(1(?:\.0+)?\)$/);
   });
 
   it('follows the microphone while listening, and lights the highlight with it', () => {
@@ -101,7 +101,7 @@ describe('SphereAvatar (the voice sphere)', () => {
     sphere.setState('speaking');
     frame({ veir: 0.3, founder: 0 }, 10);
     expect(root?.dataset.state).toBe('speaking');
-    expect(body?.style.transform).toBe('scale(1.0000)');
+    expect(body?.style.transform).toMatch(/^scale\(1(?:\.0+)?\)$/);
   });
 
   it('is the built-in provider for every persona', () => {

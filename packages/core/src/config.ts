@@ -171,7 +171,7 @@ export const CoreConfig = z.object({
       backstopBatch: z.number().int().min(1).max(500),
     })
     .refine((d) => d.activeWindowSeconds < d.turnDelaySeconds, {
-      message: 'activeWindowSeconds must be shorter than turnDelaySeconds',
+      error: 'activeWindowSeconds must be shorter than turnDelaySeconds',
     }),
 });
 export type CoreConfig = z.infer<typeof CoreConfig>;

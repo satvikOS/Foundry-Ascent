@@ -1,4 +1,4 @@
-import { ExtractionFailedError } from '@foundry/core';
+import { ExtractionFailedError, signSessionToken, verifySessionToken } from '@foundry/core';
 import { describe, expect, it } from 'vitest';
 
 import { minimalDocx, minimalPdf, zip } from '../testing/fixtures.js';
@@ -25,6 +25,30 @@ describe('DocumentTextExtractor', () => {
     expect(text).toContain('Students want quiet seats (exam weeks).');
     expect(text).toContain('Second page: pricing hypotheses');
     expect(text.indexOf('Synthetic')).toBeLessThan(text.indexOf('Second page'));
+  });
+
+  it('preserves base64url JWT signing and verification after loading unpdf', async () => {
+    const key = { id: '00000000-0000-4000-8000-000000000001', bytes: new Uint8Array(32).fill(7) };
+    const now = new Date('2026-12-10T00:00:00Z');
+    await extractor.extract(minimalPdf([['Hello PDF']]), 'application/pdf');
+    let sawUrlChar = false;
+    for (let i = 1; i <= 20; i += 1) {
+      const hex = String(i).padStart(12, '0');
+      const { token } = await signSessionToken(
+        key,
+        {
+          sub: `00000000-0000-4000-8000-${hex}`,
+          sid: '00000000-0000-4000-8000-000000000002',
+          tid: '00000000-0000-4000-8000-000000000003',
+        },
+        { now, ttlSeconds: 3600 },
+      );
+      const signature = token.split('.')[2] ?? '';
+      if (signature.includes('-') || signature.includes('_')) sawUrlChar = true;
+      const verified = await verifySessionToken(token, [key], { now });
+      expect(verified?.sub).toBe(`00000000-0000-4000-8000-${hex}`);
+    }
+    expect(sawUrlChar).toBe(true);
   });
 
   it('enforces the PDF page limit and rejects non-PDF bytes', async () => {

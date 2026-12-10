@@ -19,16 +19,16 @@
     "knowledge-pack": "tsx src/scripts/knowledge-pack.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-rds-data": "^3.1178.0",
+    "@aws-sdk/client-rds-data": "^3.1184.0",
     "@foundry/contracts": "workspace:*",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

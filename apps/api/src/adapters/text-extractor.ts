@@ -19,6 +19,88 @@ export interface DocumentTextExtractorOptions {
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04]; // PK\x03\x04 (DOCX is a zip package)
 
+interface Base64Options {
+  readonly alphabet?: string;
+  readonly omitPadding?: boolean;
+}
+
+type Uint8ArrayWithBase64Ctor = Uint8ArrayConstructor & {
+  fromBase64?: (input: string, options?: Base64Options) => Uint8Array;
+};
+
+type Uint8ArrayWithToBase64 = Uint8Array & {
+  toBase64?: (options?: Base64Options) => string;
+};
+
+function supportsBase64Url(): boolean {
+  const ctor = Uint8Array as Uint8ArrayWithBase64Ctor;
+  const proto = Uint8Array.prototype as Uint8ArrayWithToBase64;
+  if (typeof ctor.fromBase64 !== 'function' || typeof proto.toBase64 !== 'function') return false;
+  try {
+    const decoded = ctor.fromBase64('-_', { alphabet: 'base64url' });
+    return (
+      decoded instanceof Uint8Array &&
+      decoded.length === 1 &&
+      decoded[0] === 0xfb &&
+      proto.toBase64.call(decoded, { alphabet: 'base64url', omitPadding: true }) === '-_'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function parseBase64Alphabet(options: Base64Options | undefined): 'base64' | 'base64url' {
+  const alphabet = options?.alphabet ?? 'base64';
+  if (alphabet !== 'base64' && alphabet !== 'base64url') {
+    throw new TypeError(`Invalid base64 alphabet: ${alphabet}`);
+  }
+  return alphabet;
+}
+
+/**
+ * Node 24 lacks native `Uint8Array.fromBase64` / `toBase64`. unpdf >= 2.2 (pdfjs-dist 6.5) installs a
+ * browser-oriented polyfill on first load that calls `atob`/`btoa` and ignores `{ alphabet: 'base64url' }`,
+ * which breaks `jose` JWT signing and verification in the same process. Install (or replace with) a
+ * spec-compliant Buffer-backed implementation when native `base64url` support is absent.
+ */
+function ensureSpecBase64Polyfill(): void {
+  if (supportsBase64Url()) return;
+
+  Object.defineProperty(Uint8Array, 'fromBase64', {
+    value(input: string, options?: Base64Options): Uint8Array {
+      if (typeof input !== 'string') throw new TypeError('Uint8Array.fromBase64 expects a string');
+      const alphabet = parseBase64Alphabet(options);
+      const stripped = input.replace(/[\t\n\f\r ]+/g, '');
+      const pattern = alphabet === 'base64url' ? /^[A-Za-z0-9_-]*={0,2}$/ : /^[A-Za-z0-9+/]*={0,2}$/;
+      if (!pattern.test(stripped)) throw new SyntaxError(`Invalid ${alphabet} character`);
+      const unpadded = stripped.replace(/=+$/, '');
+      if (unpadded.length % 4 === 1) throw new SyntaxError(`Invalid ${alphabet} length`);
+      if (unpadded.length !== stripped.length && stripped.length % 4 !== 0) {
+        throw new SyntaxError(`Invalid ${alphabet} padding`);
+      }
+      const bytes = Buffer.from(stripped, alphabet);
+      return new Uint8Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    },
+    writable: true,
+    configurable: true,
+  });
+
+  Object.defineProperty(Uint8Array.prototype, 'toBase64', {
+    value(this: Uint8Array, options?: Base64Options): string {
+      if (!(this instanceof Uint8Array)) throw new TypeError('toBase64 called on non-Uint8Array');
+      const alphabet = parseBase64Alphabet(options);
+      const omitPadding = options?.omitPadding ?? false;
+      const encoded = Buffer.from(this.buffer, this.byteOffset, this.byteLength).toString(alphabet);
+      if (alphabet === 'base64') return omitPadding ? encoded.replace(/=+$/, '') : encoded;
+      if (omitPadding) return encoded;
+      const mod = encoded.length % 4;
+      return mod === 0 ? encoded : `${encoded}${'='.repeat(4 - mod)}`;
+    },
+    writable: true,
+    configurable: true,
+  });
+}
+
 function startsWith(data: Uint8Array, magic: readonly number[], searchWithin = 0): boolean {
   for (let start = 0; start <= searchWithin && start + magic.length <= data.byteLength; start += 1) {
     if (magic.every((byte, i) => data[start + i] === byte)) return true;
@@ -134,6 +216,8 @@ export class DocumentTextExtractor implements TextExtractor {
   async #pdf(data: Uint8Array): Promise<string> {
     // Some generators prepend bytes before the header; PDF readers accept it within the first 1 KB.
     if (!startsWith(data, PDF_MAGIC, 1024)) throw new ExtractionFailedError('not a PDF file');
+    // Pre-empt pdfjs-dist's global Uint8Array base64 polyfill (unpdf 2.2 on Node 24), which breaks base64url.
+    ensureSpecBase64Polyfill();
     let pdf: Awaited<ReturnType<typeof getDocumentProxy>>;
     try {
       // pdf.js may transfer (detach) the buffer it is given: hand it a copy. verbosity 0: errors only,
@@ -141,6 +225,8 @@ export class DocumentTextExtractor implements TextExtractor {
       pdf = await getDocumentProxy(new Uint8Array(data), { verbosity: 0 });
     } catch (err) {
       throw new ExtractionFailedError('unreadable or encrypted PDF', { cause: err });
+    } finally {
+      ensureSpecBase64Polyfill();
     }
     try {
       if (pdf.numPages > this.#maxPages) throw new ExtractionFailedError('PDF exceeds the page limit');

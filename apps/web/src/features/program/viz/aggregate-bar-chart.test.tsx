@@ -97,7 +97,7 @@ describe('AggregateBarChart (k-anonymity rendering)', () => {
       .map((li) => li.querySelector<HTMLElement>('[data-slot="bar"]'));
     expect(bars[0]).toHaveAttribute('data-ratio', '1.0000');
     expect(bars[1]).toHaveAttribute('data-ratio', '0.5000'); // (k − 1) / max = 4 / 8
-    expect(bars[1]?.style.width).toMatch(/0\.5/);
+    expect(bars[1]?.style.width).toMatch(/50%|0\.5/);
   });
 
   it('carries the same wording into the table view, with a partial total', () => {

@@ -69,7 +69,7 @@ export function EirProfileDialog({ open, onOpenChange, profile = null }: EirProf
       resolver: zodResolver(
         ProfileForm.refine((values) => editing || values.principalId !== '', {
           path: ['principalId'],
-          message: 'Choose the person.',
+          error: 'Choose the person.',
         }),
       ),
       defaultValues: {
