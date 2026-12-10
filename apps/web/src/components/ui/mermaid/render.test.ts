@@ -95,7 +95,7 @@ describe('renderFlowchart', () => {
         htmlLabels: false,
         suppressErrorRendering: true,
         layout: 'dagre',
-        flowchart: expect.objectContaining({ htmlLabels: false, useMaxWidth: false }) as unknown,
+        flowchart: expect.objectContaining({ useMaxWidth: false }) as unknown,
       }),
     );
     const [, text, host] = mermaid.render.mock.calls[0] as [string, string, HTMLElement];

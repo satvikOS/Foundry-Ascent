@@ -17,7 +17,7 @@ const SpeechCatalog = z
     voices: z.record(z.string().regex(/^[A-Z][a-z]+$/), z.array(Engine).min(1)),
   })
   .refine((c) => (['neural', 'generative'] as const).every((e) => c.voices[c.platformVoice]?.includes(e)), {
-    message: 'platformVoice must exist on the neural and generative engines',
+    error: 'platformVoice must exist on the neural and generative engines',
   });
 
 const catalog = SpeechCatalog.parse(raw);

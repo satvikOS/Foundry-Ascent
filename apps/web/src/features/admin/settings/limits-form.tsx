@@ -69,7 +69,7 @@ const LimitsForm = z
   })
   .refine((v) => v.dailyUsdCapPerPrincipal <= v.dailyUsdCapGlobal, {
     path: ['dailyUsdCapPerPrincipal'],
-    message: 'The per-person cap can’t exceed the platform cap.',
+    error: 'The per-person cap can’t exceed the platform cap.',
   });
 export type LimitsFormValues = z.infer<typeof LimitsForm>;
 

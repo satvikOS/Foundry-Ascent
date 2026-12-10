@@ -21,18 +21,16 @@ const REFUSED = 'ws://127.0.0.1:9';
 
 test.describe('lab page instruments (face suite)', () => {
   test('a page script whose compiled source calls a helper from outside it is refused before it reaches a page', () => {
-    function withPrivateField(): void {
-      class Counter {
-        #count = 0;
-        bump(): number {
-          this.#count += 1;
-          return this.#count;
-        }
-      }
-      new Counter().bump();
+    // Playwright 1.65+ keeps #private fields native instead of lowering them to Babel helpers; keep an
+    // explicit helper-call control so the guard stays verified if downleveling returns.
+    function _classPrivateFieldInitSpec(): number {
+      return 0;
     }
-    // The control: the very construct that broke the tap is caught...
-    expect(() => pageScript(withPrivateField)).toThrow(/cannot run in a page/);
+    function withExternalHelper(): number {
+      return _classPrivateFieldInitSpec();
+    }
+    // The control: a compiled helper reference from outside the function is caught...
+    expect(() => pageScript(withExternalHelper)).toThrow(/cannot run in a page/);
     // ...and the face suite's instruments compile to source that runs on its own.
     expect(pageScript(faceLabInit)).toBe(faceLabInit);
   });

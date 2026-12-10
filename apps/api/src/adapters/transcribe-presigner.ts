@@ -67,9 +67,9 @@ export class TranscribeStreamingPresigner implements SttGrantIssuer {
     const expiresIn = Math.min(MAX_PRESIGN_SECONDS, Math.max(1, Math.floor(request.expiresInSeconds)));
     const signingDate = this.#now();
     const host = `${this.#hostname}:${String(TRANSCRIBE_STREAMING_PORT)}`;
-    let signed: HttpRequest;
+    let signed: Awaited<ReturnType<SignatureV4['presign']>>;
     try {
-      signed = (await this.#signer.presign(
+      signed = await this.#signer.presign(
         new HttpRequest({
           method: 'GET',
           protocol: 'wss:',
@@ -86,11 +86,11 @@ export class TranscribeStreamingPresigner implements SttGrantIssuer {
           },
         }),
         { expiresIn, signingDate },
-      )) as HttpRequest;
+      );
     } catch (err) {
       throw new SttGrantError('could not presign the speech-to-text stream', { cause: err });
     }
-    const query = Object.entries(signed.query)
+    const query = Object.entries(signed.query ?? {})
       .flatMap(([key, value]) =>
         (Array.isArray(value) ? value : [value]).flatMap((v) =>
           v === null ? [] : [`${uriEscape(key)}=${uriEscape(v)}`],

@@ -2,6 +2,8 @@
 
 Foundry Ascent gives student founders a virtual entrepreneur in residence between meetings with their human EIR. Thomas helps a founder make a decision, agree on a next step and pick up the work in a later session. This discussion uses the synthetic QuietQuad venture. The [PowerPoint deck](Foundry-Ascent-Roundtable.pptx) reserves slide 7 for the demo recording.
 
+Use the [roundtable Q&A](roundtable-qa.md) for short speaking answers to the four discussion topics.
+
 ## Getting started
 
 Founders sign in with an access code from the program lead. The sign-in page identifies Thomas as an AI mentor. Inside the venture workspace, the founder can ask a question right away or open the optional **About you** intake in the conversation. It asks for the idea, intended customer, field of study, venture experience, weekly time and the next deadline. The founder can skip it and continue typing. [Intake card](../../apps/web/src/features/path/intake-card.tsx) · [Intake form](../../apps/web/src/features/path/intake-form.tsx)
