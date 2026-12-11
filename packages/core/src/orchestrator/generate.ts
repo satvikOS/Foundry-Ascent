@@ -1093,7 +1093,7 @@ export async function generateStreamed(a: StreamArgs): Promise<Generation> {
   }
   // The gate ended the reply before the model's narration (while streaming, or on its last sentence at the end), or
   // a short reply's budget was used up.
-  if (gate.cut !== null || gate.full) said.cut = true;
+  if (gate.cut !== null || gate.full || gate.spokenFull || said.full) said.cut = true;
   const phaseAMs = Math.round(performance.now() - phaseAStarted);
   if (gate.blocked !== null) return blockedBy(gate.blocked, streamed.modelId, phaseAMs);
   if (gate.fallback !== null) return wholeInstead(gate.fallback, phaseAMs, null);

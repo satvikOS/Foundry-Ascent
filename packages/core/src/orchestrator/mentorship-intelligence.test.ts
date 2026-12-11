@@ -830,7 +830,11 @@ describe('Expanded cross-domain mentorship reliability matrix', () => {
       const prior = [
         'Check your repair mix. On your path, next is: work out the money in one sale by Monday.',
       ];
-      const turn = seamPathTurn(question, { channel: 'text' }, { points: [reply] });
+      const turn = seamPathTurn(
+        question,
+        { channel: 'text' },
+        { playId: null, stepPlayId: null, points: [] },
+      );
       const res = await runAnswer({
         modelReply: reply,
         founderText: question,

@@ -1048,9 +1048,9 @@ describe('spoken turns', () => {
   });
 
   it('a call’s reply ends once all of it that can be said was said', async () => {
-    // Twelve sentences of nine words: the call can say 70 words, so the model is stopped within the eighth.
+    // Fourteen sentences of nine words: within the 100-word spoken cap, 11 fit whole and the 12th stops the stream.
     const sentences = Array.from(
-      { length: 12 },
+      { length: 14 },
       (_, i) => `Point ${String(i + 1)} is about the pilot and its counts.`,
     );
     const gateway = new MockModelGateway({ streamDelayMs: 0, streamFixture: () => sentences.join(' ') });
@@ -1066,8 +1066,8 @@ describe('spoken turns', () => {
     const said = speechUnits(events)
       .map((u) => u.text)
       .join(' ');
-    // Seven whole sentences (63 words): the eighth would not fit whole, so it is neither said nor shown.
-    expect(said.split(/\s+/).length).toBe(63);
+    // Eleven whole sentences (99 words): the twelfth would not fit whole, so it is neither said nor shown.
+    expect(said.split(/\s+/).length).toBe(99);
     const turn = completed(events);
     expect(turn.validator?.notes).toContain('stream_spoken_cut');
     expect(turn.validator?.notes).not.toContain('stream_hand_back');
@@ -1078,9 +1078,9 @@ describe('spoken turns', () => {
       .join('')
       .trim();
     expect(turn.response?.answer).toBe(shown);
-    expect(shown).toBe(sentences.slice(0, 7).join(' '));
+    expect(shown).toBe(sentences.slice(0, 11).join(' '));
     expect(said).toBe(shown);
-    expect(turn.response?.answer).not.toContain('Point 8');
+    expect(turn.response?.answer).not.toContain('Point 12');
   });
 
   it('completes on the reply without waiting for its fields; the next message is admitted at once (lab 42238272157, B3)', async () => {

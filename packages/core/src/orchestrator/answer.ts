@@ -272,11 +272,11 @@ export async function answerTurn(raw: AnswerSpec): Promise<AnswerOutcome> {
 
   // Step 4: assemble context (≤ maxInputTokens): rules and persona, the vEIR's notes, history, evidence.
   const today = kit.now().toISOString().slice(0, 10);
-  const priorAndPastReplies = [
-    ...(spec.pastReplies ?? []),
-    ...spec.history.flatMap((h) => (h.answer ? [h.answer] : [])),
-  ];
-  const guidance = suppressRepeatedStandingStep(spec.guidance ?? null, spec.founderText, priorAndPastReplies);
+  const guidance = suppressRepeatedStandingStep(
+    spec.guidance ?? null,
+    spec.founderText,
+    spec.pastReplies ?? [],
+  );
   const prompt = buildSystemPromptParts({
     release: {
       version: spec.release.version,
@@ -835,17 +835,27 @@ export function rememberedText(
 const STEP_EXPLICIT_ASK =
   /\b(?:what (?:should|shall|do|can|could) (?:i|we) do(?: next)?|what(?:'s| is) (?:my |our |the )?next ?(?:step|move)|where (?:do|should) (?:i|we) (?:start|go|stand)|what(?:'s| is) on (?:my|our) path|remind me(?: of (?:my |our |the )?(?:step|task|plan|next step))?)\b/i;
 
+const CONCEPTUAL_QUESTION =
+  /\b(?:clarify|explain(?: again)?|what(?:'s| is| are) the difference between|what does [^.?!]+ mean|\b(?:vs\.?|versus)\b)\b/i;
+
 /**
  * Suppresses repeated open roadmap reminders across turns/conversations when they were already
- * surfaced in prior turns/sessions, remain unfitted, and the founder did not ask what their next step is.
+ * surfaced in prior turns/sessions, remain unfitted (or the founder asked a conceptual/definition
+ * question rather than acting on the step), and the founder did not ask what their next step is.
  */
 function suppressRepeatedStandingStep(
   guidance: PathPromptGuidance | null,
   founderText: string,
-  earlierAndPastReplies: readonly string[],
+  pastReplies: readonly string[],
 ): PathPromptGuidance | null {
   if (guidance?.step == null || guidance.kind === 'recall') return guidance;
-  if (guidance.stepRole === 'omit') return guidance;
+  if (
+    guidance.stepRole !== 'standing' &&
+    guidance.stepRole !== 'quiet' &&
+    !(guidance.kind === 'coaching' && CONCEPTUAL_QUESTION.test(founderText))
+  ) {
+    return guidance;
+  }
   if (STEP_EXPLICIT_ASK.test(founderText)) return guidance;
   const norm = guidance.step.title
     .toLowerCase()
@@ -853,7 +863,7 @@ function suppressRepeatedStandingStep(
     .replace(/\s+/g, ' ')
     .trim();
   if (norm.length < 12) return guidance;
-  const repeated = earlierAndPastReplies.some((r) =>
+  const repeated = pastReplies.some((r) =>
     r
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, ' ')
