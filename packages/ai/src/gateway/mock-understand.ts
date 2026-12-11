@@ -133,9 +133,10 @@ export function mockJudge(prompt: string): JudgeReading {
 
 /** The mock's JUDGE on a call. */
 export function mockJudgeVoice(prompt: string): JudgeVoiceReading {
-  const { o, t } = mockJudge(prompt);
+  const { o, t, g } = mockJudge(prompt);
   return {
     o: o === null ? null : { o: o.o, p: o.p, b: o.b },
     t: t === null ? null : { v: t.v, s: t.s, e: t.e },
+    g,
   };
 }

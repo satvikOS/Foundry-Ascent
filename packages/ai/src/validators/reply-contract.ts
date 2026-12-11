@@ -526,11 +526,12 @@ function withPastDay(
   return line({ ...step, dueOn: null }).replace(/\.(?= Done when |$)/u, `. It was due ${day}.`);
 }
 
-/** The turn's step as the server says it; '' when the turn gives none (it was said a moment ago). */
+/** The turn's step as the server says it; '' when the turn gives none (it was said a moment ago or suppressed). */
 export function sayStep(guidance: PromptGuidance, channel: TurnChannel, today?: string | null): string {
   const { step } = guidance;
   if (step === null) return '';
   if (guidance.kind === 'recall') return stepLine(step, channel, today);
+  if (guidance.stepRole === 'omit') return '';
   // Said in the reply before: on a call it is not said twice in a row; a typed reply always has it.
   if (guidance.stepRole === 'quiet' && channel === 'voice') return '';
   if (guidance.stepRole !== undefined) return standingLine(step, channel, today);
@@ -1683,7 +1684,7 @@ export function composedAnswer(guidance: PromptGuidance, channel: TurnChannel): 
   }
   const given = (voice ? guidance.fallback?.voice : guidance.fallback?.text) ?? '';
   if (given.trim() !== '') return given;
-  if (step === null || step.items.length === 0)
+  if (step === null || step.items.length === 0 || guidance.stepRole === 'omit')
     return `You are at ${lowerFirst(stage.title)}, stage ${String(stage.number)} of ${String(stage.count)}.`;
   const parts = subSteps(step, channel);
   return voice ? parts : `Here is how the step goes:\n\n${parts}`;
@@ -2714,7 +2715,7 @@ function plainWords(text: string): string {
 }
 
 /** Most words of a call's whole reply on the path: the model's part, and the step said after it. */
-export const SPOKEN_REPLY_WORDS = 65;
+export const SPOKEN_REPLY_WORDS = 100;
 
 /** Words the step, and who decides, take on a call: kept free of a reply's spoken budget until they were said. */
 export function spokenReserve(

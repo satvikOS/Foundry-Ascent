@@ -268,12 +268,70 @@ export function pathTurn(typed: PathTurnInput): PathTurn {
       ...(notebook?.founderProfile ?? []).map((e) => e.text),
     ],
   });
-  const prompt = promptOf(input, decision);
+  const prompt = refineStepGuidance(input, decision, promptOf(input, decision));
   return {
     decision,
     guidance: guidanceOf(playbook, decision),
     prompt: heard.changes.length === 0 ? prompt : { ...prompt, heard: heard.changes },
   };
+}
+
+const DIAGNOSTIC_ASK =
+  /(?:\b(?:what(?:'s| is) (?:really )?(?:holding \S+(?: \S+){0,2} back|the (?:real|main|underlying|actual) (?:issue|problem|bottleneck|drag|constraint|cause|gap)|wrong with|causing|limiting|dragging)|what (?:explains|drives|accounts for)\b|why (?:are (?:we|you|margins|revenues)|am i|is (?:it|that|this|revenue|hourly pay|pay|margin|profit|\S+(?: \S+)?)) (?:only |stuck |below |under |so |still |barely )?(?:making|earning|stuck|losing|under|below|low|lagging|trailing)|why (?:is|are) .{1,50}\b(?:low|short|stuck|down|weak|thin|lagging|below|under)|diagnose)\b|(?:^|[—–\-:,.;]\s*)why\s*\?)/i;
+const EXPERIMENT_OR_STEP_ASK =
+  /\b(?:what (?:should|shall|do|can|could) (?:i|we) (?:do|test|try|change|start|focus on|run)|how (?:do|can|should) (?:i|we) (?:test|measure|validate)|what(?:'s| is) (?:my |our |the )?next ?(?:step|move)|where (?:do|should) (?:i|we) (?:start|go|stand)|what(?:'s| is) on (?:my|our) path|how (?:will|do) (?:i|we) know (?:if|when) it(?:'s| is) working|pass (?:line|bar)|success criteria|next pop[- ]?up|pricing (?:test|experiment)|tell us whether [^?!.]{1,40} works|remind me)\b/i;
+const SPECIFIC_EXPERIMENT_ASK =
+  /\b(?:what (?:should|can|could) (?:i|we) (?:test|try|run|measure)|how (?:do|can|should) (?:i|we) (?:test|measure|validate)|next pop[- ]?up|(?:pricing|demand|pop[- ]?up) (?:test|experiment)|how (?:will|do) (?:i|we) know (?:if|when) it(?:'s| is) working|pass (?:line|bar)|success criteria|tell us whether [^?!.]{1,40} works)\b/i;
+const STANDING_OR_OMIT = new Set(['standing', 'quiet', 'omit']);
+
+/**
+ * Stops repeating an unchanged or off-topic open roadmap step onto diagnostic questions or fresh experiment
+ * questions, while preserving explicit step requests, status cards, and newly reported news.
+ */
+function refineStepGuidance(
+  input: PathTurnInput,
+  decision: Decision,
+  prompt: PathPromptGuidance,
+): PathPromptGuidance {
+  if (
+    prompt.step === null ||
+    prompt.kind === 'recall' ||
+    prompt.kind === 'social' ||
+    prompt.kind === 'rehearsal'
+  ) {
+    return prompt;
+  }
+  const msg = input.message;
+  const asksStepOrExperiment = EXPERIMENT_OR_STEP_ASK.test(msg);
+  const wantsSpecificTest = SPECIFIC_EXPERIMENT_ASK.test(msg);
+  const isDiagnosticOnly = DIAGNOSTIC_ASK.test(msg) && !asksStepOrExperiment;
+
+  let nextPrompt = prompt;
+
+  // If the founder explicitly asks what experiment/test to run next, do not lock fit onto an older unfitted/different step.
+  if (wantsSpecificTest && nextPrompt.fit?.keeps === true) {
+    const { keeps: _k, ...restFit } = nextPrompt.fit;
+    const { stepRole: _sr, ...restPrompt } = nextPrompt;
+    nextPrompt = { ...restPrompt, fit: restFit };
+  }
+
+  // On pure diagnostic questions where an unrelated or unfitted generic step would otherwise trail at the bottom, omit it.
+  const standingLike = nextPrompt.stepRole !== undefined && STANDING_OR_OMIT.has(nextPrompt.stepRole);
+  const isUnfittedDefault = decision.step?.fitted !== true && decision.step?.view.origin !== 'founder';
+
+  if (
+    !asksStepOrExperiment &&
+    decision.completes === null &&
+    decision.pivot === null &&
+    !decision.overview &&
+    isDiagnosticOnly &&
+    (standingLike || isUnfittedDefault || nextPrompt.fit !== undefined)
+  ) {
+    const { fit: _fit, ...withoutFit } = nextPrompt;
+    return { ...withoutFit, stepRole: 'omit' };
+  }
+
+  return nextPrompt;
 }
 
 /** The figure they ask for beside what a rule answers, as it is said. */
@@ -1064,8 +1122,13 @@ export function fitTurn(
   }
   const into = decision.fitInto;
   if (into === null) return turn;
-  // The step they are on, asked about again with no news: it stays as it is stored, in whatever words it was fitted.
-  if (prompt.fit.news !== true && into.storedVersion !== null && into.view.status === 'now')
+  // The step they are on, asked about again with no news: it stays as it is stored unless fit unlocked a fresh experiment.
+  if (
+    prompt.fit.news !== true &&
+    into.storedVersion !== null &&
+    into.view.status === 'now' &&
+    (prompt.fit.keeps === true || fitted.title === into.view.title)
+  )
     return fitTurn(playbook, turn, 'same', today);
   // What they said they would do, in their own words, is never displaced.
   const theirs = own?.view.origin === 'founder' && own.view.status === 'now' && own.view.id !== into.view.id;

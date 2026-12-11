@@ -473,10 +473,10 @@ MEDIA_KEY_CLI: dict[str, str | None] = {
     "secretsmanager:createsecret": "secretsmanager:CreateSecret",
     "secretsmanager:putsecretvalue": "secretsmanager:PutSecretValue",
 }
-MEDIA_KEY_SECRET_ENV = "HEYGEN_KEY: ${{ secrets.HEYGEN_LIVEAVATAR_API_2 || secrets.HEYGEN_LIVEAVATAR_API }}"
+MEDIA_KEY_SECRET_ENV = "HEYGEN_KEY: ${{ secrets.HEYGEN_LIVEAVATAR_API || secrets.HEYGEN_LIVEAVATAR_API_2 }}"
 # Which of the two secrets that is, by name only (a comparison: the value never leaves the expression).
 MEDIA_KEY_SOURCE_ENV = (
-    "KEY_SOURCE: ${{ secrets.HEYGEN_LIVEAVATAR_API_2 != '' && 'HEYGEN_LIVEAVATAR_API_2' || 'HEYGEN_LIVEAVATAR_API' }}"
+    "KEY_SOURCE: ${{ secrets.HEYGEN_LIVEAVATAR_API != '' && 'HEYGEN_LIVEAVATAR_API' || 'HEYGEN_LIVEAVATAR_API_2' }}"
 )
 # The ElevenLabs key sync (docs/runbooks/elevenlabs-voice.md): the same calls on its own secret, through the same
 # policy; its `check` mode calls no AWS at all.
@@ -521,8 +521,8 @@ def test_the_heygen_key_workflow_never_exposes_the_key() -> None:
     # No checkout and no dependency code on the runner that decrypts the key.
     for absent in ("actions/checkout", "pnpm", "npm ", "pip ", "setup-node", "setup-python", "actions/cache"):
         assert absent not in code, absent
-    # The secret (the second account's when it is set) reaches only the two steps that need it, through their
-    # environment; the check step also learns which secret it is, by name.
+    # The secret (HEYGEN_LIVEAVATAR_API first, with HEYGEN_LIVEAVATAR_API_2 fallback) reaches only the two steps
+    # that need it, through their environment; the check step also learns which secret it is, by name.
     assert code.count(MEDIA_KEY_SECRET_ENV) == 2
     assert code.count(MEDIA_KEY_SOURCE_ENV) == 1
     secret_lines = [line.strip() for line in code.splitlines() if "secrets.HEYGEN_LIVEAVATAR_API" in line]

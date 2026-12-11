@@ -3,6 +3,7 @@ import type { TurnChannel } from '@foundry/contracts';
 import type { PromptGuidance } from '../prompts/guidance.js';
 import { knownNumbersIn, numbersIn } from './figures.js';
 import { falseUnit, withoutWorks } from './reading.js';
+import { isDismissiveCliche } from './method.js';
 import {
   composedAnswer,
   flatters,
@@ -168,6 +169,13 @@ export function wholeUnit(
   const reason = falseUnit(text, guidance, context.before) ?? (rulesOnIt(text, guidance) ? 'rules' : null);
   if (reason !== null) return cut(reason);
   if (flatters(text)) return cut('flattery');
+  if (
+    guidance.reading?.words !== true &&
+    !isProtectedLine(text) &&
+    !isTemplateLine(text, guidance) &&
+    isDismissiveCliche(text)
+  )
+    return cut('filler');
   if (guidance.reading?.referral == null && DEFERS.test(text)) return cut('defers');
   const undated = withoutDeadline(text, guidance, context.today);
   if (undated !== text && wordsIn(undated) < 3) return cut('date');

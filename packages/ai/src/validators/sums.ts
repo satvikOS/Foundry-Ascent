@@ -1,3 +1,4 @@
+import { verifyProseArithmetic } from './financial.js';
 import { spelledNumbersIn } from './figures.js';
 import { unitsOf } from './units.js';
 
@@ -1398,6 +1399,13 @@ function plainSums(
 ): PlainOut {
   const findings: SumFinding[] = [];
   let text = source;
+  if (options.repair) {
+    const prose = verifyProseArithmetic(text);
+    if (prose.fixes.length > 0) {
+      text = prose.text;
+      findings.push('sum_repaired');
+    }
+  }
   for (let round_ = 0; round_ < 6; round_ += 1) {
     const tokens = lex(text);
     let changed = false;

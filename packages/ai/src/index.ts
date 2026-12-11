@@ -414,4 +414,12 @@ export {
   type GateUnit,
   type SentenceGateOptions,
 } from './validators/sentence-gate.js';
+export {
+  financialUnitIssue,
+  verifyProseArithmetic,
+  type ArithmeticFix,
+  type FinancialCheckContext,
+  type FinancialIssueReason,
+  type ProseArithmeticResult,
+} from './validators/financial.js';
 export { labelsAsList, mermaidWords, readMermaid, type MermaidRead } from './validators/mermaid.js';

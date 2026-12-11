@@ -194,7 +194,7 @@ export function checkStep(
   const method = words([fit.title, fit.doneWhen, ...fit.parts].join(' ')).filter((n) => n <= 200);
   const byHours = fit.hours === null ? Number.POSITIVE_INFINITY : Math.max(1, fit.hours * PER_HOUR);
   const most = Math.min(Math.max(MOST_COUNT, ...method), byHours);
-  const money = /(?:[$€£]\s?\d|\d\s?(?:%|percent|dollars?|bucks|cents?))/giu;
+  const money = /(?:[$€£]\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?:%|percent|dollars?|bucks|cents?))/giu;
   for (const part of [title, doneWhen])
     for (const m of part.matchAll(money)) if (!words(m[0]).every(isKnown)) return no('figure');
   const counts = words(title).filter((n) => !isKnown(n));
@@ -241,12 +241,17 @@ export function withFitted(
   const { said: _said, wasDue: _was, ...own } = step;
   const dueOn = (day: string | null): string | null =>
     day !== null && today != null && day < today ? step.dueOn : day;
-  return fitted === 'same'
-    ? fit.open === null
-      ? done
-      : {
-          ...rest,
-          step: { ...own, title: fit.open.title, doneWhen: fit.open.doneWhen, dueOn: dueOn(fit.open.dueOn) },
-        }
-    : { ...rest, step: { ...own, title: fitted.title, doneWhen: fitted.doneWhen, dueOn: dueOn(fit.dueOn) } };
+  if (fitted === 'same') {
+    if (fit.open === null) return done;
+    // Keeping a stored open step must keep its role (standing, quiet, or omit) instead of promoting it to the turn's answer.
+    return {
+      ...rest,
+      ...(guidance.stepRole === undefined ? {} : { stepRole: guidance.stepRole }),
+      step: { ...own, title: fit.open.title, doneWhen: fit.open.doneWhen, dueOn: dueOn(fit.open.dueOn) },
+    };
+  }
+  return {
+    ...rest,
+    step: { ...own, title: fitted.title, doneWhen: fitted.doneWhen, dueOn: dueOn(fit.dueOn) },
+  };
 }

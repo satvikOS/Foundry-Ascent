@@ -1,9 +1,9 @@
 import { sanitizeMarkdown, sanitizePlainText } from './markdown.js';
 
 /** A call speaks at most this many words per reply (`CoachResponse.spoken`). */
-export const SPOKEN_MAX_WORDS = 70;
+export const SPOKEN_MAX_WORDS = 105;
 /** Hard character bound on spoken text (well under the speech endpoint's 1 500). */
-export const SPOKEN_MAX_CHARS = 600;
+export const SPOKEN_MAX_CHARS = 850;
 
 const CITATION = /\s*[[(]\s*E\d+(?:\s*[,;]\s*E\d+)*\s*[\])]/gi;
 const URL = /\b(?:https?:\/\/|www\.)\S+|\bmailto:\S+/gi;

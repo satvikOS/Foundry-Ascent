@@ -78,6 +78,7 @@ import {
 import { saidSentences, saysAgain } from './said-before.js';
 import { unitsOf } from './units.js';
 import { SPOKEN_MAX_CHARS, SPOKEN_MAX_WORDS, clampWords, deriveSpoken, toSpeakable } from './speech.js';
+import { financialUnitIssue } from './financial.js';
 import { SumFacts, sumsText } from './sums.js';
 
 export interface CoachResponseLimits {
@@ -765,6 +766,25 @@ export function validateCoachResponse(
     if (varied.rephrased > 0 && note) notes.push(`question_rephrased:${varied.rephrased}`);
     out = varied.text;
     if (saidAloud || identityAsked) return out;
+    if (out.trim() !== '') {
+      const safeUnits = unitsOf(out).filter(
+        (u) =>
+          isProtectedLine(u.text, forcedEscalationFor(options.preRisk) !== null) ||
+          (guidance !== null && isServerText(u.text, guidance, channel)) ||
+          financialUnitIssue(u.text, {
+            known: `${knownFigures ?? ''}\n${guidance?.said ?? ''}`,
+            ...(options.founderText === undefined ? {} : { founderText: options.founderText }),
+            ...(guidance?.reading?.figures === undefined ? {} : { figures: guidance.reading.figures }),
+          }) === null,
+      );
+      if (safeUnits.length > 0 && safeUnits.length < unitsOf(out).length) {
+        if (note) notes.push(`financial_grounding_filtered:${unitsOf(out).length - safeUnits.length}`);
+        out = safeUnits
+          .map((u) => u.raw)
+          .join('')
+          .trim();
+      }
+    }
     if (guidance !== null) {
       const talk = guidance.step === null ? null : new StepTalk(guidance);
       // What contradicts the method, or reads more into a fact than it shows (validators/method.ts).

@@ -429,12 +429,12 @@ describe('a call', () => {
 
   it('keeps the step’s words free, and says it when the reply ran long', () => {
     const long = Array.from(
-      { length: 9 },
+      { length: 12 },
       (_, i) => `Point ${String(i + 1)} is about how the paid service by hand runs for companies.`,
     ).join(' ');
     const out = stream(long, voice);
     expect(out.said).toContain(SPOKEN_NEXT);
-    expect(out.said.split(/\s+/).length).toBeLessThanOrEqual(65);
+    expect(out.said.split(/\s+/).length).toBeLessThanOrEqual(100);
     expect(out.text).toContain('Your next step:');
   });
 
@@ -617,12 +617,12 @@ describe('the whole-reply validator holds the same contract', () => {
 
   it('keeps the step in what a call says, within its words', () => {
     const long = Array.from(
-      { length: 10 },
+      { length: 12 },
       (_, i) => `Point ${String(i + 1)} is how a paid service by hand runs.`,
     ).join(' ');
     const out = validateCoachResponse(raw(long), { ...options, channel: 'voice' });
     expect(out.response.spoken).toContain('Your next step: list 20 office managers');
-    expect((out.response.spoken ?? '').split(/\s+/).length).toBeLessThanOrEqual(65 + 20);
+    expect((out.response.spoken ?? '').split(/\s+/).length).toBeLessThanOrEqual(100 + 20);
   });
 
   it('never rewrites what a call already said, nor a crisis, an identity answer or a social turn', () => {

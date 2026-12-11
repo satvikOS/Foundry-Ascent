@@ -40,7 +40,7 @@ export const UNDERSTAND_MAX_OUTPUT_TOKENS: Readonly<Record<UnderstandForm, numbe
   route: 220,
   sums: 320,
   judge: 380,
-  judgeVoice: 200,
+  judgeVoice: 260,
 };
 
 /**
@@ -103,7 +103,7 @@ export const JudgeReading = z.object({
 });
 export type JudgeReading = z.infer<typeof JudgeReading>;
 
-/** JUDGE on a call: the choice and what happened, which open the reply, and no more. Read back as a `JudgeReading`. */
+/** JUDGE on a call: choice, what happened, and key diagnostic/test points. Read back as a `JudgeReading`. */
 export const JudgeVoiceReading = z.object({
   o: z
     .object({ o: z.array(z.string()), p: z.string(), b: z.string() })
@@ -113,6 +113,8 @@ export const JudgeVoiceReading = z.object({
     .object({ v: z.enum(RESULT_VERDICTS), s: z.string(), e: z.string().nullable().catch(null) })
     .nullable()
     .catch(null),
+  /** Concise points when neither `o` nor `t` answers the question (diagnostics, trade-offs, test bars). */
+  g: z.array(z.string()).catch([]),
 });
 export type JudgeVoiceReading = z.infer<typeof JudgeVoiceReading>;
 

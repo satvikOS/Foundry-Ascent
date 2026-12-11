@@ -155,9 +155,9 @@ export interface PromptGuidance {
   /**
    * What the step is to this reply: absent, what to do about it; `standing`, the path's own and not about what they asked,
    * said as that ("On your path, next is: …"); `quiet`, the same, said in the reply before, and not said again on a call (a
-   * typed reply always has it). Additive.
+   * typed reply always has it); `omit`, suppressed because it already repeated or is off-topic on a diagnostic turn. Additive.
    */
-  readonly stepRole?: 'standing' | 'quiet';
+  readonly stepRole?: 'standing' | 'quiet' | 'omit';
   /**
    * What the message asks, read against the record and checked (docs/architecture/understand.md). Present, the writer writes
    * the whole reply and its step ({@link PromptGuidance.fit}) from it: the server opens only with what is never the writer's to
@@ -423,12 +423,12 @@ const PLAIN_LINE: Readonly<Record<TurnChannel, string>> = {
 };
 /** How the program's mentors coach, in our own words (docs/architecture/founder-path.md, "How the mentors coach"). */
 export const MENTOR_WAYS =
-  "Coach as the program's mentors do: keep who uses it apart from who pays for it; tie the advice to the one number that drives their money; trust what people pay over what they say, since kind words cost nothing; a small test before time or money goes in; their own money and a paying customer come before investors; the form of the company and its taxes are for a lawyer and an accountant; and meet the people around the problem early.";
+  "Coach as the program's mentors do: separate verified facts from hypotheses and unknowns, never flattening a diagnosis into one untested cause; keep who uses it apart from who pays for it; tie advice to the number that drives their money while distinguishing theoretical productive-hour capacity from actual revenue per total paid labor hour, and wage coverage from net profitability after all operating costs; trust what people actually pay over what they say and never invent affordability without evidence; test small first with a measurable pass/fail threshold and contingency if it misses; customers come before investors, and legal, tax, and entity structure go to qualified professionals.";
 /** The shape of the whole reply. */
 const WHOLE_LINES: Readonly<Record<TurnChannel, string>> = {
-  text: 'Write the whole reply in at most 120 words. Answer exactly what they asked first, with the reason from their facts. For a decision about evidence, explain what the facts show and what would change the decision. For reversible logistics, explain the practical trade-off without turning it into a milestone. Give a checklist or compare options when asked. Plain words, at most one question.',
+  text: 'Write a direct, grounded reply (aim for 60 to 140 words; up to 190 words when financial diagnosis, trade-offs, or measurable test criteria genuinely require it). Answer their latest question first using verified figures. Separate confirmed facts from untested causes (such as price, mix, utilization, time, demand, or costs). Distinguish theoretical productive-hour rates from realized revenue per total paid labor hour (including downtime) and from net profitability after non-labor costs. Never assert profitability or customer willingness to pay without evidence. When recommending a test or action, define what metrics to track, clear pass/fail criteria, and what to change if it fails. Plain prose, at most one question only if its answer changes your advice.',
   voice:
-    'Answer exactly what they asked in a few short sentences, 45 words at most. Explain the practical trade-off for ordinary logistics. Say what would settle it when the question is about evidence. Ask only if an answer would change your advice.',
+    'Answer directly in clear, speakable sentences (aim for 45 to 85 words; up to 100 when financial diagnosis or test criteria need it). Separate established facts from hypotheses and unknowns; distinguish productive-hour rates from actual paid-labor-hour revenue and net profit after costs; never claim profitability or affordability without proof. When recommending a test, state what to track, measurable success criteria, and what to adjust if it misses. Ask only if an answer changes your advice.',
 };
 const PLAN_HELP: Readonly<Record<NonNullable<PromptGuidance['planHelp']>, string>> = {
   change:
@@ -449,7 +449,7 @@ const NEXT_LINES = [
   'At most 25 words on each side, no day or date in it (it is added), no second step. Never say the step anywhere else.',
 ];
 /** The record lines that bear on it are given: the brief says who they are, no more. */
-const READ_BRIEF_CHARS = { record: 360, none: 620 } as const;
+const READ_BRIEF_CHARS = { record: 750, none: 1100 } as const;
 const READ_ANSWER_CHARS = 260;
 const VERDICTS: Readonly<Record<string, string>> = {
   too_early: 'too early to say',
@@ -696,7 +696,7 @@ export function renderGuidance(
   if (full && g.asksSum === true) lines.push(SUM_LINE);
   if (full && g.prior && restate === null && facts.length === 0)
     lines.push(`<prior>${line(g.prior.fact, 240)}</prior>`, 'Build the answer on that, in a few words.');
-  if (g.step !== null && g.kind !== 'rehearsal') {
+  if (g.step !== null && g.kind !== 'rehearsal' && g.stepRole !== 'omit') {
     lines.push(`<step title="${attr(g.step.title, 160)}"/>`);
     const first = g.step.items[0];
     if (full && g.howTo === true && first !== undefined)
@@ -864,7 +864,7 @@ function renderRead(
     PLAIN_LINE[voice ? 'voice' : 'text'],
   );
   if (g.fit !== undefined) lines.push(...fitLines(g.fit));
-  else if (g.step !== null) lines.push(NO_STEP_LINE);
+  else if (g.step !== null && g.stepRole !== 'omit') lines.push(NO_STEP_LINE);
   lines.push(`</${PATH_TAG}>`);
   return lines.join('\n');
 }

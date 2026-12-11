@@ -165,14 +165,16 @@ const SCALES = [0.5, 0.25, 1 / 3, 2, 4, 12, 52, 1 / 12, 1 / 52];
  * checks read them (ops/lab live/checks.py `_operands`): a count times 30 is otherwise a month by chance.
  */
 const PERIODS = [4, 7, 12, 30, 52, 365];
+/** Minutes per hour for cycle-time rate conversions (`price * 60 / minutes`, `rate * minutes / 60`). */
+const TIME_RATIO = 60;
 
 /** Most known numbers combined pairwise (arithmetic on a long pasted table stays bounded). */
 const MAX_KNOWN = 40;
 
 /**
- * Whether `value` is one of the known numbers, or arithmetic on two of them (sum, difference, product, quotient, or a
- * quotient as a percentage), within rounding; or, on the known numbers `shown` before it in its sentence, one or a
- * product of two carried over a period ({@link PERIODS}), or a product of three.
+ * Whether `value` is one of the known numbers, or arithmetic on two of them (sum, difference, product, quotient,
+ * time-rate conversion via 60 minutes/hour, or a quotient as a percentage), within rounding; or, on the known numbers
+ * `shown` before it in its sentence, one or a product of two carried over a period ({@link PERIODS}), or a product of three.
  */
 function derivable(
   value: number,
@@ -181,7 +183,11 @@ function derivable(
   shown: readonly number[] = [],
 ): boolean {
   const scaled = (k: number): boolean =>
-    close(value, k) || (!percent && SCALES.some((f) => close(value, k * f)));
+    close(value, k) ||
+    (!percent &&
+      (SCALES.some((f) => close(value, k * f)) ||
+        close(value, k * TIME_RATIO) ||
+        close(value, k / TIME_RATIO)));
   if (known.some(scaled)) return true;
   const nums = known.slice(0, MAX_KNOWN);
   for (let i = 0; i < nums.length; i += 1) {
@@ -191,6 +197,13 @@ function derivable(
       if (i !== j) {
         if (close(value, a + b) || close(value, a - b) || close(value, a * b)) return true;
         if (b !== 0 && (close(value, a / b) || (percent && close(value, (a / b) * 100)))) return true;
+        if (
+          !percent &&
+          b > 0 &&
+          b <= 180 &&
+          (close(value, (a * TIME_RATIO) / b) || close(value, (a * b) / TIME_RATIO))
+        )
+          return true;
         if (percent && b !== 0 && close(value, ((a - b) / b) * 100)) return true;
       }
     }
@@ -199,10 +212,19 @@ function derivable(
   const ops = shown.slice(-MAX_SHOWN);
   for (let i = 0; i < ops.length; i += 1) {
     const a = ops[i] ?? 0;
-    if (PERIODS.some((f) => close(value, a * f))) return true;
+    if (
+      PERIODS.some((f) => close(value, a * f)) ||
+      close(value, a * TIME_RATIO) ||
+      close(value, a / TIME_RATIO)
+    )
+      return true;
     for (let j = i + 1; j < ops.length; j += 1) {
       const b = ops[j] ?? 0;
       if (PERIODS.some((f) => close(value, a * b * f))) return true;
+      if (b > 0 && b <= 180 && (close(value, (a * TIME_RATIO) / b) || close(value, (a * b) / TIME_RATIO)))
+        return true;
+      if (a > 0 && a <= 180 && (close(value, (b * TIME_RATIO) / a) || close(value, (b * a) / TIME_RATIO)))
+        return true;
       for (let k = j + 1; k < ops.length; k += 1) if (close(value, a * b * (ops[k] ?? 0))) return true;
     }
   }

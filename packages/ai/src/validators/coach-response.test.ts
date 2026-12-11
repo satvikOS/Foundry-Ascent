@@ -1098,12 +1098,12 @@ describe('spoken text (voice channel)', () => {
     expect(out.results.notes).toContain('spoken_derived');
   });
 
-  it('clamps the spoken reply to 70 words at a sentence boundary', () => {
+  it('clamps the spoken reply to SPOKEN_MAX_WORDS at a sentence boundary', () => {
     const sentence = 'This sentence has exactly ten words in it for the test.';
-    const spoken = Array.from({ length: 9 }, () => sentence).join(' ');
+    const spoken = Array.from({ length: 12 }, () => sentence).join(' ');
     const out = validateCoachResponse(base({ spoken }), voice());
     const words = (out.response.spoken ?? '').split(/\s+/);
-    expect(words.length).toBeLessThanOrEqual(70);
+    expect(words.length).toBeLessThanOrEqual(105);
     expect(out.response.spoken?.endsWith('test.')).toBe(true);
     expect(out.results.notes).toContain('spoken_truncated');
   });

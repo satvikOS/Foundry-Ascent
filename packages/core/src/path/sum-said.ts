@@ -249,6 +249,14 @@ function asideOf(s: UnderstoodSum, working: string, c: SumContext): string {
     return 'That is what one offer implies, not a price anyone else has agreed to.';
   const operators = new Set(working.match(/[×÷−+]/gu) ?? []);
   if (s.unit === '$') {
+    if (
+      /\bhour\b/iu.test(label) &&
+      !operators.has('−') &&
+      operators.has('÷') &&
+      (/\bmin/iu.test(working) || /÷\s*0\.[0-9]+/u.test(working))
+    ) {
+      return 'That is a productive-hour rate assuming full utilization, before idle time, mix, or costs.';
+    }
     if (/\bhour\b/iu.test(label) && !operators.has('−')) return 'That is before any cost comes off.';
     if (operators.has('−') && KEEPS.test(label))
       return 'It takes off only the costs you named, and counts your own time as free.';

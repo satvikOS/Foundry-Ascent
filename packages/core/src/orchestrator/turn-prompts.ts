@@ -90,7 +90,7 @@ export function answerSystemPrompt(system: string, options: AnswerPromptOptions)
   if (options.channel === 'voice') {
     // Production: a spoken reply cut from a written answer handed the turn back in 2 of 9 replies.
     lines.push(
-      `- This is a voice call: write only what you will say aloud, at most ${options.guided === true ? '45' : '70'} words. No Markdown, lists, headings,`,
+      `- This is a voice call: write only what you will say aloud — aim for 45 to 85 words for ordinary questions (up to ${options.guided === true ? '95' : '100'} words when multi-factor financial reasoning or measurable test criteria genuinely need it). No Markdown, lists, headings,`,
       '  citation ids like [E1], URLs, caveats or labels read out.',
       "- The founder's message is a speech transcript and may contain recognition errors: read it charitably, and ask",
       '  when something important is unclear.',
@@ -111,6 +111,12 @@ export function answerSystemPrompt(system: string, options: AnswerPromptOptions)
       '  with a question.',
     );
   }
+  lines.push(
+    '- Grounded reasoning: distinguish observed facts from hypotheses (pricing, mix, utilization, time, demand, costs),',
+    '  productive-hour rates from actual revenue per paid labor hour, and wages from profit after all costs; never',
+    '  claim profitability, "not losing money", or customer affordability without proof. Give experiments measurable',
+    '  metrics, pass/fail thresholds, and adjustments if missed; avoid dismissive clichés or filler roadmap reminders.',
+  );
   return `${rules}\n${lines.join('\n')}`;
 }
 

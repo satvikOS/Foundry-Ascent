@@ -102,13 +102,11 @@ describe('the reply contract in the system prompt (founder path, 2026-11-24)', (
   });
 
   it('says how it looks in text and how it sounds on a call', () => {
-    expect(talk).toContain(
-      'At most 120 words, short paragraphs; one numbered list for steps or one table to compare',
-    );
-    expect(talk).toContain('```mermaid flowchart TD or LR when a sequence is clearer drawn');
+    expect(talk).toContain('short paragraphs; one numbered list for steps or one table to compare');
+    expect(talk).toContain('```mermaid flowchart TD or LR when clearer');
     expect(talk).not.toContain('Last line');
     const call = flat(replyContractRules('voice').join('\n'));
-    expect(call).toContain('On a call: the answer and one reason, in at most 45 words, as people speak.');
+    expect(call).toContain('On a call: direct answer, reasoning, and criteria');
     expect(call).not.toContain('numbered steps');
   });
 

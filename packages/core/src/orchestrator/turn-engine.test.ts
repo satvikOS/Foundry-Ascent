@@ -92,7 +92,7 @@ describe('streamed-turn prompts', () => {
   it('asks a call for the short spoken reply only, and a fixed mode by name', () => {
     const prompt = answerSystemPrompt(SYSTEM, { channel: 'voice', mode: 'coach', allowedModes: ['coach'] });
     expect(prompt).toContain('voice call');
-    expect(prompt).toContain('at most 70 words');
+    expect(prompt).toContain('aim for 45 to 85 words');
     expect(prompt).toContain('Answer in the "coach" mode.');
     expect(prompt).not.toContain('[E#] citations after');
   });
@@ -130,7 +130,7 @@ describe('streamed-turn prompts', () => {
     expect(voice).toContain(line);
     // Social turns keep their short reply; typed replies are as they were.
     expect(voice).toContain('a social turn gets a short, natural reply, not advice.');
-    expect(voice).toContain('at most 70 words');
+    expect(voice).toContain('aim for 45 to 85 words');
     expect(text).not.toContain('spend those words on the help itself');
   });
 

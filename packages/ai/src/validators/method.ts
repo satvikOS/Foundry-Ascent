@@ -406,7 +406,19 @@ const FILLER: readonly RegExp[] = [
   /^\s*(?:it(?:'s| is) all about|the key (?:here )?is to (?:stay|keep|find|focus|understand|remain|be)|the important thing is to (?:stay|keep|remain|be|start)|building a (?:startup|business|company|venture) (?:is|takes)|(?:startups|entrepreneurship) (?:is|are) (?:a )?(?:hard|journey|marathon|tough|about)|it(?:'s| is) (?:a )?(?:journey|marathon|process|part of the (?:journey|process)))\b/iu,
   /^\s*(?:i(?:'m| am) (?:always )?here (?:to|for|if|whenever)|feel free to (?:reach|ask|share|let)|let me know (?:if|how|what|when|whether)|happy to help|good luck|best of luck|you can do (?:it|this)|i believe in you|stay (?:positive|focused|curious|strong|the course)|believe in (?:yourself|your|it)|trust the process|onwards?|excited to see)\b[^?:]{0,90}$/iu,
   /^\s*(?:this|that|it)(?:'s| is| was| can be) (?:a )?(?:real|big|huge|tough|major|significant|difficult|hard|serious|exciting) (?:shift|change|moment|challenge|setback|blow|step|milestone)(?: for (?:you|any \w+|a \w+|your \w+))?[.!]*\s*$/iu,
+  /^\s*you(?:'ve| have)? already (?:got|have|know) (?:the|your|this) answer[.!]*\s*$/iu,
+  /^\s*(?:the (?:trade-?off|math|decision|choice)|it|this|that)(?:'s| is) (?:simpler|easier) than (?:it feels|you think|it seems|it looks)[.!]*\s*$/iu,
 ];
+
+const DISMISSIVE_CLICHES: readonly RegExp[] = [
+  /^\s*you(?:'ve| have)? already (?:got|have|know) (?:the|your|this) answer[.!]*\s*$/iu,
+  /^\s*(?:the (?:trade-?off|math|decision|choice)|it|this|that)(?:'s| is) (?:simpler|easier) than (?:it feels|you think|it seems|it looks)[.!]*\s*$/iu,
+];
+
+/** Whether a sentence is an empty/dismissive cliché ("You've already got the answer", "The tradeoff is simpler than it feels"). */
+export function isDismissiveCliche(unit: string): boolean {
+  return DISMISSIVE_CLICHES.some((re) => re.test(unit));
+}
 
 // Surveys and pass lines ---------------------------------------------------------------------------------------------
 

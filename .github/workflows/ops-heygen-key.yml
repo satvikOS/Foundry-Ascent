@@ -5,9 +5,9 @@ name: Ops - sync HeyGen key
 # into a shell. Run it by hand after setting or rotating the repository secret; the API picks a new key up within
 # 5 minutes.
 #
-# Which key: the repository secret HEYGEN_LIVEAVATAR_API_2 when it is set (the owner's second account, added
-# 2026-11-08 when the first ran out of credits), else HEYGEN_LIVEAVATAR_API. To go back to the first key, delete
-# HEYGEN_LIVEAVATAR_API_2 and run this again. The log and the summary name the secret used, never its value.
+# Which key: the repository secret HEYGEN_LIVEAVATAR_API first (switched back from the second account's
+# HEYGEN_LIVEAVATAR_API_2, which remains as fallback only when HEYGEN_LIVEAVATAR_API is unset or empty).
+# The log and the summary name the secret used, never its value.
 #
 # Why a separate, manual workflow and not a step of Deploy: the key is decrypted on a runner only when the owner asks
 # for it (not on every push to main), on a runner that installs and runs no dependency code (Deploy's job runs
@@ -55,11 +55,11 @@ jobs:
       - name: Check the repository secret
         id: key
         env:
-          HEYGEN_KEY: ${{ secrets.HEYGEN_LIVEAVATAR_API_2 || secrets.HEYGEN_LIVEAVATAR_API }}
-          KEY_SOURCE: ${{ secrets.HEYGEN_LIVEAVATAR_API_2 != '' && 'HEYGEN_LIVEAVATAR_API_2' || 'HEYGEN_LIVEAVATAR_API' }}
+          HEYGEN_KEY: ${{ secrets.HEYGEN_LIVEAVATAR_API || secrets.HEYGEN_LIVEAVATAR_API_2 }}
+          KEY_SOURCE: ${{ secrets.HEYGEN_LIVEAVATAR_API != '' && 'HEYGEN_LIVEAVATAR_API' || 'HEYGEN_LIVEAVATAR_API_2' }}
         run: |
           if [ -z "${HEYGEN_KEY}" ]; then
-            echo "::notice::The repository secrets HEYGEN_LIVEAVATAR_API_2 and HEYGEN_LIVEAVATAR_API are empty or not set: nothing to copy."
+            echo "::notice::The repository secrets HEYGEN_LIVEAVATAR_API and HEYGEN_LIVEAVATAR_API_2 are empty or not set: nothing to copy."
             echo "present=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
@@ -125,7 +125,7 @@ jobs:
         id: store
         if: steps.key.outputs.present == 'true'
         env:
-          HEYGEN_KEY: ${{ secrets.HEYGEN_LIVEAVATAR_API_2 || secrets.HEYGEN_LIVEAVATAR_API }}
+          HEYGEN_KEY: ${{ secrets.HEYGEN_LIVEAVATAR_API || secrets.HEYGEN_LIVEAVATAR_API_2 }}
           # Throttling is retried by the CLI; any error that remains stops the run.
           AWS_RETRY_MODE: standard
           AWS_MAX_ATTEMPTS: '6'

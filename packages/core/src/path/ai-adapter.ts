@@ -125,8 +125,8 @@ export interface PathPromptGuidance {
   readonly criteria?: readonly { readonly id: string; readonly title: string; readonly evidence: string }[];
   /** How what they asked was found (`PromptGuidance.matched`). */
   readonly matched?: 'phrase' | 'semantic' | 'none';
-  /** A step that is not about what they asked: said as what stands on their path (on a call, not twice in a row). */
-  readonly stepRole?: 'standing' | 'quiet';
+  /** A step that is not about what they asked: said as what stands on their path (on a call, not twice in a row), or `omit` when suppressed. */
+  readonly stepRole?: 'standing' | 'quiet' | 'omit';
 }
 
 export interface ReplyContract {
@@ -258,10 +258,11 @@ function plainGuidance(g: PathPromptGuidance, channel: TurnChannel, today: strin
   return lines.join('\n');
 }
 
-/** A turn whose reply owes the step: not a social turn, not in role, and a step was decided. */
+/** A turn whose reply owes the step: not a social turn, not in role, not omitted, and a step was decided. */
 export function owesStep(guidance: PathPromptGuidance, channel: TurnChannel = 'text'): boolean {
   return (
     guidance.step !== null &&
+    guidance.stepRole !== 'omit' &&
     (guidance.stepRole !== 'quiet' || channel === 'text') &&
     guidance.kind !== 'social' &&
     guidance.kind !== 'rehearsal'

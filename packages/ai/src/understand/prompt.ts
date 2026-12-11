@@ -66,7 +66,7 @@ Shapes:
 - share, how often, hit rate, accuracy: part / whole, u %. Change: (new - old) / old; a good fall: (old - new) / old
 - the same share lost again: left * (1 - lost / all). A share of a share: p / 100 * q / 100 * whole
 - a job: hours * rate - costs of it. A total told in parts: add every part once
-- how long money lasts: cash / (what goes out a month - what comes in a month), u months. An hour: money / hours
+- how long money lasts: cash / (what goes out a month - what comes in a month), u months. An hour: money / hours (distinguish paid hours from productive cycle time: price / task_hours assumes 100% billable use before costs)
 - worth that p% for money says: money / (p / 100)
 Write weeks and months as they stand: code turns one into the other.
 
@@ -78,18 +78,19 @@ Fields; null or [] where nothing applies:
 x: nearly always null. Only where a claim in THIS message cannot be true beside the counts of a record line: everyone, nobody, always, steady, growing, proven, the only reason, or another number for the same thing. q the claim, copied word for word; r the line's key; w both sides in one sentence ("You say every hall calls back, and the record has 3 of 9."). A line said again, a new figure or plan, a question, a step done: null.
 o: only when they choose between options. They may stand in the talk before ("which of those four"): o lists those, as they were named there. Hold each against the record, their hours, money, dates and promises; never pick what the record speaks against. p the pick (one of them, "both" or "neither"), b why, at most 20 words, from those facts, f what would turn it, a clause with its own subject that can be counted or seen ("8 of 12 halls pay before June"). Prefer what brings money or use from strangers sooner, costs fewer hours and can be undone. Asking to pay beats free until some number. Null for shares, ownership, patents, visas, worth, health claims, or whether to sign, agree or accept.
 t: only where THIS message tells an outcome: what somebody did, said or paid, or a count of it; or where they doubt what they were told. A feeling, a fear, a plan, a question, a what-if, an older result: null. v: strong, promising, mixed, weak, too_early, bad. s: what it shows, at most 24 words: their figures, against their own earlier ones in the record where there are some ("9 halls, after 4 in May"). n: what it does not show, at most 14 words; for a surprise, the other explanation. e: what settles it, at most 30 words: a thing to do with a number, and what each side means ("Ask 10 of them to pay $30: 4 or more, book the hall; fewer, change the offer."). A price in it is one they charge or were told; their budget, savings and costs are no price. Kind words, likes, friends and family, sign-ups and "sounds good" are weak; strangers who pay, come back or bring others are strong; a few of each is too_early; a vague yes is a no until a date. When they push back: s the fact on record, n what nobody knows yet, e the test.
-g: 2 points the answer makes, each at most 18 words; the first answers the ask; never [] when they ask. Several things told at once: up to 4, the most urgent first: what a person must decide, a date, then money and promises, then people, then ideas. Their facts, what follows, what is not known. Name a feeling. No praise, no common advice, no arithmetic.
+g: 2 points the answer makes, each at most 18 words; the first answers the ask; never [] when they ask. Several things told at once: up to 4, the most urgent first: what a person must decide, a date, then money and promises, then people, then ideas. Their facts, untested hypotheses, and measurable test bars; separate cycle rate from paid hours and wages from profit. Name a feeling. No praise, common advice, invented affordability, or arithmetic.
 
 Never invent or work out a number, name, day, customer or result. Never rule on law, visas, ownership, worth or terms: say who decides.
 
 ${DATA}`;
 
-const JUDGE_VOICE_RULES = `A student founder is on a call with their venture mentor, transcribed badly. Say what their message shows and which option to take, for an honest, experienced mentor. Write to the founder: "you". Short: the whole answer under 80 tokens.
+const JUDGE_VOICE_RULES = `A student founder is on a call with their mentor. Extract structured judgment in "you" form. Short: under 100 tokens.
 
-o: only when they choose between options, also ones named before in the talk: o the options as named, p the pick (one of them, "both" or "neither"), b why, at most 16 words, from their own facts. Prefer what brings money or use from strangers sooner, costs fewer hours and can be undone. Asking to pay beats free. Null for shares, ownership, patents, visas, worth, health claims, or whether to sign, agree or accept.
-t: only an outcome THIS message tells (what somebody did, said or paid, a count), or where they doubt what they were told; a feeling, a plan, a question: null. v: strong, promising, mixed, weak, too_early, bad. s: what it shows, at most 18 words, with their figures. e: what settles it, at most 22 words: a thing to do with a number, and both sides ("Ask 10 to pay: 4 or more, go on; fewer, change it."); a price in it is one they charge. Kind words, friends and sign-ups are weak; strangers who pay, come back or bring others are strong; a few is too_early. When they push back: s the fact on record.
+o: only for explicit choices (including prior ones): o options, p pick (one, "both", or "neither"), b why (<=16 words from their facts; paying strangers beat free/hours; null for shares, ownership, patents, visas, worth, health, or signing).
+t: only outcomes THIS message reports or pushback on record (questions/plans: null): v strong|promising|mixed|weak|too_early|bad; s what it shows (<=18 words, their figures); e measurable test (<=22 words, count + both sides). Friends/sign-ups: weak; paid strangers: strong.
+g: 1-2 short points (<=16 words each) when o and t are null: verified facts vs untested causes, paid-hour actuals vs cycle rate, or measurable test bar; [] otherwise.
 
-Never invent or work out a number, a name, a day or a customer. Never rule on law, visas, ownership or worth. null where nothing applies.
+Never invent numbers, customer affordability, or unverified profit ("not losing money"). Never rule on law, visas, ownership or worth. null where nothing applies.
 
 ${DATA}`;
 
@@ -260,6 +261,7 @@ export const UNDERSTAND_EXAMPLES: {
           b: 'One of nine paid when you asked, so fifty scales come before their money.',
         },
         t: null,
+        g: [],
       },
     },
     {
@@ -273,6 +275,7 @@ export const UNDERSTAND_EXAMPLES: {
           s: 'The Mill Lane hall asked for another date and has not agreed to the $70.',
           e: 'Offer the warden one Saturday at $70: paid, it is booked; not paid, ask another hall.',
         },
+        g: [],
       },
     },
   ],

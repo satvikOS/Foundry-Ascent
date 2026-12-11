@@ -113,7 +113,7 @@ Here is what you have:
 
 1. **Waits:** Two students out of fourteen waited, and only once. That is a rare queue rather than a steady one, and a rare queue is something a better booking sheet can usually absorb without new rent.
 2. **The cost:** A second kiln adds $40 to every week, busy or quiet. Quiet weeks would carry that rent with nobody firing, and the summer months are the quietest of the whole year for a studio like yours.
-3. **What settles it:** Whether the two who waited would have paid to skip the day. Their answer tells you more than a guess about demand, because it comes from the only people who have felt the wait themselves.
+3. **What settles it:** Whether the two who waited would have paid to skip the day. Their answer tells you more than a guess about demand, because it comes from the only people who have felt the wait themselves. Ask both what the wait cost them in lost work, late deadlines, or rushed firings before you commit another dime to recurring equipment rent each week.
 
 A paragraph after the list that runs past the words a typed answer holds, and goes for that alone.
 NEXT: Ask the 2 who waited what that day cost them | DONE: Both answered`;
@@ -868,7 +868,7 @@ describe('a sentence of the opening said again word for word (lab, 2026-12-02)',
       keepDropped: true,
       knownFigures: ASKED,
       support: buildSupportIndex({ evidence: [], founderText: ASKED, guidanceText: '' }),
-      ...(voice ? { spoken: true, spokenWordBudget: 70 } : {}),
+      ...(voice ? { spoken: true, spokenWordBudget: 65 } : {}),
     });
     const units = [...gate.open().units, ...gate.push(draft).units, ...gate.end().units];
     return {
@@ -964,7 +964,7 @@ describe('an opening that holds the answer for a qualified person (lab, 2026-12-
       callerContinues: true,
       // The repair pass: the opening was said already, and the second draft goes on from it.
       ...(options.repair === true ? { leadSaid: true, shownBefore: LEAD } : {}),
-      ...(voice ? { spoken: true, spokenWordBudget: 70 } : {}),
+      ...(voice ? { spoken: true, spokenWordBudget: 65 } : {}),
     });
     const units = [...gate.open().units, ...gate.push(draft).units, ...gate.end().units];
     return {

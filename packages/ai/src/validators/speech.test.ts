@@ -50,22 +50,22 @@ describe('clampWords', () => {
   });
 
   it('cuts a single long sentence at a word boundary and closes it', () => {
-    const long = Array.from({ length: 100 }, (_, i) => `w${i},`).join(' ');
+    const long = Array.from({ length: 130 }, (_, i) => `w${i},`).join(' ');
     const out = clampWords(long);
     expect(out.truncated).toBe(true);
     expect(out.text.split(/\s+/)).toHaveLength(SPOKEN_MAX_WORDS);
-    expect(out.text.endsWith('w69.')).toBe(true);
+    expect(out.text.endsWith(`w${SPOKEN_MAX_WORDS - 1}.`)).toBe(true);
   });
 
   it('respects the character bound too', () => {
-    const out = clampWords(`${'a'.repeat(700)} b.`, 70, 600);
-    expect(out.text.length).toBeLessThanOrEqual(601);
+    const out = clampWords(`${'a'.repeat(950)} b.`, 105, 850);
+    expect(out.text.length).toBeLessThanOrEqual(851);
     expect(out.truncated).toBe(true);
   });
 });
 
 describe('deriveSpoken', () => {
-  it('turns a Markdown answer into at most 70 plain words', () => {
+  it('turns a Markdown answer into at most SPOKEN_MAX_WORDS plain words', () => {
     const answer = [
       'Maya, your interviews point to real pain [E1].',
       '',

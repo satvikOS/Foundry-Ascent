@@ -81,9 +81,9 @@ export function replyContractRules(channel: TurnChannel): string[] {
     '<path>, end with one small step: what, how, done when, by when.',
     'Greetings, thanks, wrapping up, distress and role-play follow "Conversation craft" instead.',
     channel === 'voice'
-      ? '- On a call: the answer and one reason, in at most 45 words, as people speak.'
-      : '- At most 120 words, short paragraphs; one numbered list for steps or one table to compare (its words\n' +
-        '  count), at most one ```mermaid flowchart TD or LR when a sequence is clearer drawn.',
+      ? '- On a call: direct answer, reasoning, and criteria — 45–85 words (95 if complex), as spoken.'
+      : '- 140–190 words max, short paragraphs; one numbered list for steps or one table to compare (its words\n' +
+        '  count), at most one ```mermaid flowchart TD or LR when clearer.',
   ];
 }
 

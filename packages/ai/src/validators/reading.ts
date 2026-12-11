@@ -1,4 +1,5 @@
 import type { PromptGuidance } from '../prompts/guidance.js';
+import { financialUnitIssue } from './financial.js';
 import { knownNumbersIn, numbersIn, spelledNumbersIn } from './figures.js';
 import { sharedCount, stemOf, stemsOf } from './stems.js';
 
@@ -254,6 +255,10 @@ export type FalseReason =
   | 'broken'
   | 'works'
   | 'against_figure'
+  | 'unsupported_profitability'
+  | 'unsupported_affordability'
+  | 'premature_single_cause'
+  | 'false_action_claim'
   | 'denies_claim'
   | 'agrees'
   | 'rules'
@@ -273,6 +278,11 @@ export function falseUnit(unit: string, guidance: PromptGuidance, before = ''): 
   // A line to say or send is theirs to change: none of its sentences is read alone.
   if (/^["“]/u.test(text) || inQuote(before)) return null;
   if (againstFigure(unit, reading.figures)) return 'against_figure';
+  const financial = financialUnitIssue(text, {
+    known: [guidance.said ?? '', ...reading.record].join('\n'),
+    ...(reading.figures === undefined ? {} : { figures: reading.figures }),
+  });
+  if (financial !== null) return financial;
   if (deniesClaim(unit, reading)) return 'denies_claim';
   if ((reading.contradicts != null || reading.opened === 'held') && AGREES.test(text)) return 'agrees';
   const decided =

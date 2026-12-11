@@ -17,6 +17,7 @@ import {
   type IdentityViolationKind,
 } from './identity.js';
 import { sanitizeMarkdown } from './markdown.js';
+import { financialUnitIssue } from './financial.js';
 import { ungroundedFigures, withoutExampleFigures, withoutInventedFigures } from './figures.js';
 import { REPEATED_GREETING_FALLBACK, withoutRepeatedGreeting } from './greeting.js';
 import { findMetaNarration, isThinkingAloudOpener, type NarrationNames } from './meta-narration.js';
@@ -482,8 +483,8 @@ function asksThem(unit: string): boolean {
   return /\byou(?:r|['’]\p{L}+)?\b/iu.test(own) || words(own) >= 5;
 }
 
-/** Most of the writer's own words a typed whole reply holds (the prompt asks for at most 120; a little over is let stand). */
-const WHOLE_TYPED_WORDS = 140;
+/** Most of the writer's own words a typed whole reply holds (generous room for thorough financial and test reasoning). */
+const WHOLE_TYPED_WORDS = 210;
 
 /** Incremental sentence gate for one streamed answer. Feed chunks with `push`, then call `end` once. */
 export class SentenceGate {
@@ -1570,6 +1571,20 @@ export class SentenceGate {
       this.#leanedOn = this.#contract !== null;
       return 'out';
     }
+    if (
+      !isProtectedLine(unit, this.#keepReferrals) &&
+      !this.#quotedAt(rawUnit) &&
+      !(this.#contract !== null && isServerText(unit, this.#contract, channel)) &&
+      financialUnitIssue(unit, {
+        known: `${this.#figures ?? ''}\n${this.#path?.said ?? ''}`,
+        founderText: this.#options.founderText ?? '',
+        ...(this.#path?.reading?.figures === undefined ? {} : { figures: this.#path.reading.figures }),
+      }) !== null
+    ) {
+      this.#leaveOut('contract', rawUnit);
+      this.#leanedOn = true;
+      return 'out';
+    }
     if (this.#contract !== null && !isProtectedLine(unit, this.#keepReferrals)) {
       const guidance = this.#contract;
       // A row of a table sets their own facts side by side: that is what it is for, never a restatement of them.
@@ -2101,6 +2116,14 @@ export class SentenceGate {
     let unit = read.cut === null ? read.text : rawUnit;
     // The unit stands (wholeUnit read `cutBefore`): the one after it has a kept unit before it.
     this.#cutBefore = false;
+    if (!protectedLine) {
+      const fin = financialUnitIssue(unit, {
+        known: `${this.#figures ?? ''}\n${guidance.said ?? ''}\n${(guidance.reading?.record ?? []).join('\n')}`,
+        founderText: this.#options.founderText ?? '',
+        ...(guidance.reading?.figures === undefined ? {} : { figures: guidance.reading.figures }),
+      });
+      if (fin !== null) return out(fin);
+    }
     if (this.#support !== null) {
       const held = supportUnit(unit, this.#support, {
         before: this.#shownSoFar().slice(-400),

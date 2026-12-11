@@ -323,7 +323,7 @@ const CONTINUITY_RULES = [
 const VOICE_CHANNEL_RULES = [
   'The founder is talking to you on a voice call. Their message is a speech transcript and may contain recognition',
   'errors: read it charitably, and ask when something important is unclear.',
-  '- `spoken` is what you say aloud, at most 70 words. No Markdown, lists, headings, citation ids like [E1] or URLs,',
+  '- `spoken` is what you say aloud — aim for 45 to 85 words for ordinary questions, up to 100 words when multi-factor financial reasoning or measurable test criteria require it. No Markdown, lists, headings, citation ids like [E1] or URLs,',
   '  and no caveats or labels read out.',
   `- ${SPOKEN_REGISTER}`,
   '- `answer` is the transcript of that reply: the same words, in plain sentences, with no [E#] ids.',
